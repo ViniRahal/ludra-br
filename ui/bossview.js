@@ -57,6 +57,17 @@
     const el2 = live && live.pullAt ? (now - live.pullAt) / 1000 : 0;
     if (live && live.pullAt) top.append(el("span", "bClock", `⏱ ${clock(el2)}`));
     right.append(top);
+    // The "Novo" look: the % big over a thin bar, and "mata em" on its right
+    // (boss.css hides this line in the other looks).
+    const bigLine = el("div", "bBig");
+    bigLine.append(el("b", "", pctText(pct)));
+    const killBig = on("kill") && live && live.dps > 0 && live.cur > 0 ? clock(live.cur / live.dps) : "";
+    if (killBig) {
+      const k = el("span", "");
+      k.append(el("small", "", "MATA EM "), document.createTextNode(killBig));
+      bigLine.append(k);
+    }
+    right.append(bigLine);
     // One line per bar: the bar, and its number on the right.
     const line = (bar, num, cls, tip, label) => {
       const r = el("div", `bLine ${cls}`);

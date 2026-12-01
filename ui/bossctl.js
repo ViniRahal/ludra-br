@@ -71,7 +71,7 @@
   function place() {
     if (!T) return;
     if (on && (game || testing)) {
-      T.core.invoke("overlay_show", { label: "boss", width: Math.ceil(440 * scale / 100), height: Math.ceil(130 * scale / 100) });
+      T.core.invoke("overlay_show", { label: "boss", width: Math.ceil(440 * scale / 100), height: Math.ceil(150 * scale / 100) });
       setTimeout(look, 300);
     }
     else T.core.invoke("overlay_hide", { label: "boss" });

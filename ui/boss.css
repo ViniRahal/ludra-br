@@ -181,5 +181,19 @@ body:not(.locked) .casts:hover::after, body.hover:not(.locked) .casts::after { c
 .panel.t-novo .bMark { z-index: 2; }
 .panel.t-novo .bMark.next::before, .panel.t-novo .bMark.next::after { height: 9px; width: 3px; background: #fff3b0; box-shadow: 0 0 6px #ffd84d, 0 0 2px #000; }
 .panel.t-novo .bIn { z-index: 3; }
-.panel.t-novo .bName::before { content: "☠ "; color: #ff7a7a; font-size: 12px; }
 .panel.t-novo { background: linear-gradient(180deg, rgba(26, 28, 36, calc(var(--o, 0.55) + 0.32)), rgba(14, 15, 20, calc(var(--o, 0.55) + 0.32))); border-color: rgba(255, 255, 255, 0.1); }
+
+/* ---- "Novo", option 1 (Fina, chosen look): the % big in text over a thin
+   bar; the % and kill time no longer drawn inside the bar. ---- */
+.bBig { display: none; }
+.panel.t-novo .bBig { display: flex; justify-content: space-between; align-items: baseline; margin-top: 2px; }
+.panel.t-novo .bBig b { font-size: 26px; font-weight: 800; color: #fff; font-variant-numeric: tabular-nums; text-shadow: 0 1px 3px #000; }
+.panel.t-novo .bBig span { font-size: 14px; font-weight: 700; color: #fff; font-variant-numeric: tabular-nums; text-shadow: 0 1px 3px #000; }
+.panel.t-novo .bBig span small { font-size: 10px; font-weight: 700; opacity: 0.8; letter-spacing: 0.06em; }
+.panel.t-novo .bIn { display: none; }
+.panel.t-novo .bHp { height: 12px; border-radius: 6px; }
+.panel.t-novo .bHp::after { border-radius: 6px; background: linear-gradient(180deg, rgba(255, 255, 255, 0.18), transparent 60%); }
+.panel.t-novo .bHpFill { border-radius: 6px 0 0 6px; background: linear-gradient(90deg, #8e1c2a, #e2434f); border-right: 0; }
+.panel.t-novo .bHpGhost { border-radius: 6px 0 0 6px; }
+.panel.t-novo .bMark::before, .panel.t-novo .bMark::after { height: 4px; }
+.panel.t-novo .bMark.next::before, .panel.t-novo .bMark.next::after { height: 6px; }
