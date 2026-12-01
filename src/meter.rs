@@ -34,7 +34,7 @@ const BURST_GAP_MS: i64 = 5_000;
 /// "Dano recebido": the last this many ms before the death.
 const TAKEN_WINDOW_MS: i64 = 10_000;
 
-#[derive(Debug, Clone, Serialize, PartialEq)]
+#[derive(Debug, Clone, Serialize, PartialEq, Default)]
 pub struct Row {
     pub id: i32,
     pub name: String,
@@ -49,6 +49,11 @@ pub struct Row {
     pub deaths: i32,
     pub cp: i64,
     pub me: bool,
+    /// Healing done this fight, and per second ("Cura" on the meter).
+    pub heal: f64,
+    pub hps: f64,
+    /// Damage this player took this fight ("Dano recebido" on the meter).
+    pub taken: f64,
 }
 
 /// The boss panel's part: whom the boss is attacking, and its stagger gauge.
@@ -665,10 +670,12 @@ impl Meter {
         let (t0, old) = self.history.front().cloned().unwrap_or((now_ms, HashMap::new()));
         let span = ((now_ms - t0) as f64 / 1000.0).max(1.0);
         let group: f64 = d.map.values().map(|p| p.amount).sum();
+        let taken: HashMap<i32, f64> = self.taken_sum.lock().iter().map(|(id, m)| (*id, m.values().map(|v| v.0.max(0) as f64).sum())).collect();
         let mut rows: Vec<Row> = d
             .map
             .iter()
-            .filter(|(_, p)| p.amount > 0.0 && !p.is_others)
+            // A Cleric who only healed is in the table too (for "Cura").
+            .filter(|(_, p)| (p.amount > 0.0 || p.heal_amount > 0.0) && !p.is_others)
             .map(|(id, p)| Row {
                 id: *id,
                 name: if p.nickname.is_empty() { format!("#{id}") } else { p.nickname.clone() },
@@ -680,6 +687,9 @@ impl Meter {
                 deaths: p.deaths,
                 cp: p.combat_power,
                 me: me == Some(*id),
+                heal: p.heal_amount,
+                hps: p.hps,
+                taken: taken.get(id).copied().unwrap_or(0.0),
             })
             .collect();
         rows.sort_by(|a, b| b.total.partial_cmp(&a.total).unwrap_or(std::cmp::Ordering::Equal));
@@ -898,7 +908,7 @@ mod tests {
         record_taken(&m.taken, Taken { at: now - 100, target: 1234, actor: ludra, skill: 1803030, damage: 5 });
         m.storage.note_hp(me, 50_000);
         m.storage.note_hp(me, 0);
-        let row = Row { id: me, name: "Dark".into(), class: "assassin".into(), dps: 0.0, now: 0.0, total: 1.0, share: 0.0, deaths: 1, cp: 0, me: true };
+        let row = Row { id: me, name: "Dark".into(), class: "assassin".into(), dps: 0.0, now: 0.0, total: 1.0, share: 0.0, deaths: 1, cp: 0, me: true, ..Default::default() };
         m.update_recaps(now, &[row.clone()], &[], Some(me));
         assert_eq!(m.recaps.len(), 1);
         let r = &m.recaps[0];
@@ -916,7 +926,7 @@ mod tests {
     #[test]
     fn the_detail_sums_what_a_player_took() {
         let mut m = Meter::new();
-        m.last_rows = vec![Row { id: 7, name: "Dark".into(), class: "assassin".into(), dps: 1000.0, now: 0.0, total: 60_000.0, share: 100.0, deaths: 1, cp: 0, me: true }];
+        m.last_rows = vec![Row { id: 7, name: "Dark".into(), class: "assassin".into(), dps: 1000.0, now: 0.0, total: 60_000.0, share: 100.0, deaths: 1, cp: 0, me: true, ..Default::default() }];
         m.last_time_ms = 60_000;
         add_taken(&m.taken_sum, 7, 9000, 1803290, 40_000);
         add_taken(&m.taken_sum, 7, 9000, 1803290, 45_000);

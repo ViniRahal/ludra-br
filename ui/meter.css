@@ -115,3 +115,13 @@ body.locked .meter .mFoot::before { content: "🔒 "; }
 .ql .qPing.mid .qBars i.on { background: #f0c24a; }
 .ql .qPing.bad .qBars i.on { background: #ff6a6a; }
 .meter.ql.mainMeter { width: 100%; max-width: 420px; }
+/* "Dano / Cura / Recebido" on top of the new meter. Locked over the game a
+   click goes to the game, so they only show which one is on. */
+.ql .qTabs { margin-left: auto; display: inline-flex; gap: 2px; padding: 1px; border-radius: 5px; background: rgba(255, 255, 255, 0.05); letter-spacing: 0; }
+.ql .qTabBtn { font: inherit; font-size: 10.5px; font-weight: 600; line-height: 1; padding: 3px 7px; border: 0; border-radius: 4px; background: transparent; color: rgba(233, 238, 246, 0.55); cursor: pointer; }
+.ql .qTabBtn:hover { color: #fff; background: rgba(255, 255, 255, 0.08); }
+.ql .qTabBtn.on { background: rgba(79, 179, 255, 0.2); color: #cfe9ff; }
+body.locked .ql .qTabBtn:not(.on) { display: none; }
+body.locked .ql .qTabBtn { cursor: default; }
+.ql .qTotal b.q_cura { color: #5ee08a; }
+.ql .qTotal b.q_recebido { color: #ff8a7a; }

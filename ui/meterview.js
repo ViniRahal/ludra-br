@@ -179,6 +179,23 @@
     s.append(bars, el("span", "", p == null ? "— ms" : `${p} ms`));
     return s;
   }
+  // What the new meter can count: damage done, healing done, damage taken.
+  const MODES = {
+    dano: { tab: "Dano", unit: "DPS", tip: "Dano causado por cada um", of: "do dano (ou da vida do boss)", empty: "Ninguém causou dano ainda." },
+    cura: { tab: "Cura", unit: "HPS", tip: "Cura feita por cada um (Clérigo, Chanter...)", of: "da cura do grupo", empty: "Ninguém curou ainda nesta luta." },
+    recebido: { tab: "Recebido", unit: "recebido/s", tip: "Dano que cada um levou", of: "do dano que o grupo levou", empty: "Ninguém levou dano ainda nesta luta." },
+  };
+  // The rows of a mode: { r, per (per second), total }, biggest first, only who has some.
+  function modeRows(rows, mode, secs) {
+    const pick = mode === "cura" ? (r) => [r.hps || (r.heal || 0) / secs, r.heal || 0] : mode === "recebido" ? (r) => [(r.taken || 0) / secs, r.taken || 0] : (r) => [r.dps, r.total];
+    return rows
+      .map((r) => {
+        const [per, total] = pick(r);
+        return { r, per, total };
+      })
+      .filter((x) => x.total > 0)
+      .sort((a, b) => b.total - a.total);
+  }
   // The new look. Fight: header (time, group DPS), the boss's bar (HP left,
   // time to kill, HP), one solid bar per player in the class's colour.
   // Out of a fight: your group with GS and CP, in the same bars.
@@ -213,9 +230,33 @@
       return;
     }
     top.append(el("span", "qTime", v && v.time_ms ? clock(v.time_ms) : "0:00"));
+    // "Dano / Cura / Recebido": what the table counts (the buttons on top,
+    // or Medidor de dano > O que mostrar). The rows of that mode, sorted by it.
+    const mode = MODES[opts.mode] ? opts.mode : "dano";
+    if (opts.tabs !== false) {
+      const tabs = el("span", "qTabs");
+      for (const [k, m] of Object.entries(MODES)) {
+        const b = el("button", `qTabBtn${k === mode ? " on" : ""}`, m.tab);
+        b.type = "button";
+        b.dataset.mode = k;
+        b.title = m.tip;
+        // Not a press on the meter: no drag, no double-click to the settings.
+        b.addEventListener("mousedown", (e) => e.stopPropagation());
+        b.addEventListener("mouseup", (e) => e.stopPropagation());
+        b.addEventListener("click", (e) => {
+          e.stopPropagation();
+          window.onMeterMode?.(k);
+        });
+        tabs.append(b);
+      }
+      top.append(tabs);
+    }
     head.append(top);
+    const secs = Math.max(1, ((v && v.time_ms) || 0) / 1000);
+    const items = modeRows(rows, mode, secs);
     const total = el("div", "qTotal");
-    total.append(el("b", "", steady(box, "dps", v ? v.dps : 0, short2)), el("span", "", " DPS"));
+    const sumPer = mode === "dano" ? (v ? v.dps : 0) : items.reduce((a, x) => a + x.per, 0);
+    total.append(el("b", `q_${mode}`, steady(box, `${mode}:sum`, sumPer, short2)), el("span", "", ` ${MODES[mode].unit}`));
     head.append(total);
     const max = maxOf(v);
     // The boss's bar: its HP left fills it; on the right, the time it dies
@@ -241,16 +282,19 @@
       }
     }
     box.append(head);
-    const top1 = Math.max(...rows.map((r) => r.total)) || 1;
-    for (const r of rows.slice(0, opts.max || 12)) {
+    const top1 = Math.max(...items.map((x) => x.total)) || 1;
+    const groupSum = items.reduce((a, x) => a + x.total, 0) || 1;
+    if (!items.length) box.append(el("div", "mEmpty", MODES[mode].empty));
+    for (const { r, per, total: tot } of items.slice(0, opts.max || 12)) {
       const row = el("div", `qRow${r.me ? " me" : ""}`);
       row.dataset.id = String(r.id);
       row.style.setProperty("--c", COLORS[r.class] || "#8892a6");
       // The bar glides from where it was to where it is now.
-      const w = `${Math.max(1, (r.total / top1) * 100)}%`;
+      const w = `${Math.max(1, (tot / top1) * 100)}%`;
       const widths = (box.__w ||= new Map());
-      row.style.setProperty("--w", widths.get(r.id) || w);
-      widths.set(r.id, w);
+      const wk = `${mode}:${r.id}`;
+      row.style.setProperty("--w", widths.get(wk) || w);
+      widths.set(wk, w);
       requestAnimationFrame(() => row.style.setProperty("--w", w));
       const name = el("span", "qName");
       const label = shown(r.name, { me: r.me, cls: r.class, id: r.id }, opts.scope, v);
@@ -258,18 +302,20 @@
       name.append(el("span", "n", label));
       if (r.cp > 0 && opts.cp !== false) name.append(el("span", "qCp", short(r.cp)));
       if (r.deaths > 0) name.append(el("span", "qDead", `☠${r.deaths}`));
-      // %: of the boss's whole HP (as QuestLog) when it is known, else of the group's damage.
-      const pct = opts.pct !== "grupo" && max > 0 ? (r.total / max) * 100 : r.share;
-      const now = el("span", `qNow${r.now > r.dps * 1.05 ? " up" : ""}`, steady(box, `n${r.id}`, r.now, short));
+      // %: damage, of the boss's whole HP (as QuestLog) when it is known;
+      // else (and for heals and damage taken) of the group's.
+      const pct = mode === "dano" && opts.pct !== "grupo" && max > 0 ? (tot / max) * 100 : (tot / groupSum) * 100;
+      const k = `${mode}:${r.id}`;
+      const now = el("span", `qNow${mode === "dano" && r.now > r.dps * 1.05 ? " up" : ""}`, mode === "dano" ? steady(box, `n${k}`, r.now, short) : "");
       row.append(
         icon(r.class),
         name,
-        el("span", "qDps", steady(box, `d${r.id}`, r.dps, short)),
+        el("span", "qDps", steady(box, `d${k}`, per, short)),
         now,
-        el("span", "qPct", `${steady(box, `p${r.id}`, pct, (x) => (Number(x) || 0).toFixed(1).replace(".", ","))}%`),
-        el("span", "qSum", steady(box, `t${r.id}`, r.total, short))
+        el("span", "qPct", `${steady(box, `p${k}`, pct, (x) => (Number(x) || 0).toFixed(1).replace(".", ","))}%`),
+        el("span", "qSum", steady(box, `t${k}`, tot, short))
       );
-      row.title = `${label}: ${Math.round(r.share)}% do dano do grupo${max > 0 ? `, ${pct.toFixed(1).replace(".", ",")}% da vida do boss` : ""}. Clique para ver o detalhe.`;
+      row.title = `${label}: ${pct.toFixed(1).replace(".", ",")}% ${MODES[mode].of}. Clique para ver o detalhe.`;
       box.append(row);
     }
     if (rows.some((r) => r.name.startsWith("#"))) box.append(el("div", "mHint", "Dê um TP para o app ver os nomes"));
@@ -284,5 +330,5 @@
     if (mode === "hide" && !arranging) return 0;
     return alpha * 0.5;
   };
-  window.meterKit = { COLORS, NAMES, short, short2, clock, icon, el, shown, idleAlpha, maxOf };
+  window.meterKit = { COLORS, NAMES, short, short2, clock, icon, el, shown, idleAlpha, maxOf, MODES, modeRows };
 })();

@@ -29,7 +29,7 @@
         T.event.listen("hotkey", (e) => { window.hotkeyLabel = e.payload; draw(); });
       }
       function draw() {
-        renderMeter(box, view, { style: show.style, boss: show.boss, pct: show.pct, max: show.max, cp: show.cp, now: show.now, ping: show.ping });
+        renderMeter(box, view, { mode: show.mode, tabs: show.tabs, style: show.style, boss: show.boss, pct: show.pct, max: show.max, cp: show.cp, now: show.now, ping: show.ping });
         // Out of a fight it fades (or hides, or stays: "Fora da luta"), to see the game behind it.
         const fight = !!(view && view.rows && view.rows.length);
         const a = meterKit.idleAlpha(show.idle || "fade", fight, !locked && arrange.on, alpha);
@@ -56,6 +56,12 @@
       });
       T && T.event.listen("locked", (e) => { locked = !!e.payload; document.body.classList.toggle("locked", locked); draw(); });
       arrange.listen(draw);
+      // Its "Dano / Cura / Recebido" buttons: the settings window keeps the choice and sends it back.
+      window.onMeterMode = (m) => {
+        show = { ...show, mode: m };
+        draw();
+        T && T.event.emitTo("main", "meter-mode", m);
+      };
       LudraNames.onChange(draw); // "Esconder nomes": the switch, or the button below the meter
       let press = null, last = 0, single = 0;
       box.addEventListener("mousedown", (e) => {

@@ -37,7 +37,7 @@
   alphaIn.value = String(alpha);
   // "O que mostrar" (each with its saved key and default): how many players,
   // the 10 s column, the CP by the name, the ping, and what it does out of a fight.
-  const SHOW = { style: ["meterStyle", "novo", ".meterStyle"], boss: ["meterBoss", true, ".meterBoss"], pct: ["meterPct", "boss", ".meterPct"], max: ["meterRows", "12", ".meterRows"], now: ["meterNow", false, ".meterNow"], cp: ["meterCp", true, ".meterCp"], ping: ["meterPing", true, ".meterPing"], idle: ["meterIdle", "fade", ".meterIdle"] };
+  const SHOW = { mode: ["meterMode", "dano", ".meterMode"], tabs: ["meterTabs", true, ".meterTabs"], style: ["meterStyle", "novo", ".meterStyle"], boss: ["meterBoss", true, ".meterBoss"], pct: ["meterPct", "boss", ".meterPct"], max: ["meterRows", "12", ".meterRows"], now: ["meterNow", false, ".meterNow"], cp: ["meterCp", true, ".meterCp"], ping: ["meterPing", true, ".meterPing"], idle: ["meterIdle", "fade", ".meterIdle"] };
   const show = {};
   for (const [k, [key, def, sel]] of Object.entries(SHOW)) {
     show[k] = get(key, def);
@@ -52,7 +52,18 @@
       redrawTab();
     });
   }
-  const showOut = () => ({ style: show.style, boss: !!show.boss, pct: show.pct, max: Number(show.max) || 12, now: !!show.now, cp: !!show.cp, ping: !!show.ping, idle: show.idle });
+  const showOut = () => ({ mode: show.mode, tabs: !!show.tabs, style: show.style, boss: !!show.boss, pct: show.pct, max: Number(show.max) || 12, now: !!show.now, cp: !!show.cp, ping: !!show.ping, idle: show.idle });
+  // "Dano / Cura / Recebido": a click on its buttons (here or over the game) switches both.
+  const setMode = (m) => {
+    show.mode = m;
+    set("meterMode", m);
+    const e = document.querySelector(".meterMode");
+    if (e) e.value = m;
+    look();
+    redrawTab();
+  };
+  window.onMeterMode = setMode;
+  T && T.event.listen("meter-mode", (e) => typeof e.payload === "string" && setMode(e.payload));
   // The table in the settings window: the same look and columns as over the game.
   const tabOpts = () => ({ ...showOut(), max: 12, empty: "Nenhuma luta ainda. Bata no boss e os números aparecem aqui.", scope: "app" });
   const redrawTab = () => renderMeter(tab, tab.__demo || view, tabOpts());
