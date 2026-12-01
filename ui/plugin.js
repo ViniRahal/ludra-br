@@ -10,7 +10,7 @@ const DEFAULTS = {
   speak: true, showRecap: true, volume: 100, bellVolume: 50, voiceName: "", rate: "1.15",
   // The general pass's options: a beep before each call, the deaths and the
   // stagger on the big text, how long a call stays.
-  beep: true, deathCalls: true, staggerCalls: true, callHold: "normal",
+  beep: true, deathCalls: true, staggerCalls: true, callHold: "normal", callStyle: "novo",
   thresholds: {}, maxHp: {}, sizes: {}, off: {}, enrage: {},
 };
 let prefs = { ...DEFAULTS };
@@ -321,7 +321,7 @@ async function placeWidget() {
 window.refreshWidget = () => send();
 function send() {
   if (!widgetOpen) return;
-  const look = { size: Number(prefs.size) || 60, fg: prefs.fg, bg: prefs.bg, bgOpacity: prefs.bgOpacity / 100 };
+  const look = { size: Number(prefs.size) || 60, fg: prefs.fg, bg: prefs.bg, bgOpacity: prefs.bgOpacity / 100, style: prefs.callStyle || "novo" };
   const now = Date.now();
   shown = shown.filter((x) => x.until > now);
   a2.widgets.send("ludra", { look, items: shown, live: prefs.showHp && !window.bossPanelOn?.() ? live : null }).catch(() => {});
@@ -512,7 +512,7 @@ function renderLog() {
 
 // ---- Controls ----------------------------------------------------------
 
-const keys = ["enabled", "widget", "castCalls", "hpCalls", "prewarn", "size", "fg", "bg", "bgOpacity", "showHp", "speak", "showRecap", "volume", "bellVolume", "voiceName", "rate", "beep", "deathCalls", "staggerCalls", "callHold"];
+const keys = ["enabled", "widget", "castCalls", "hpCalls", "prewarn", "size", "fg", "bg", "bgOpacity", "showHp", "speak", "showRecap", "volume", "bellVolume", "voiceName", "rate", "beep", "deathCalls", "staggerCalls", "callHold", "callStyle"];
 function showPrefs() {
   for (const k of keys) {
     const el = $(`.${k}`);

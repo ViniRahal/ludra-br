@@ -34,3 +34,28 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: transparent;
 @keyframes mePulse { 50% { transform: scale(1.06); } }
 
 body.hover .box { outline: 1px dashed rgba(255, 255, 255, 0.7); outline-offset: 2px; cursor: grab; }
+
+/* ---- "Visual dos avisos: Novo": a card per call. A coloured edge says what
+   kind of call it is (yellow: the boss is doing it now, blue: coming soon,
+   orange: HP mark, red: on you / a death), a small tag over the title, and
+   a bar under it that runs out with the countdown. ---- */
+body.v2 .stack { align-items: center; gap: calc(var(--s) * 0.14); }
+body.v2 .box.call { --ac: var(--fg); position: relative; min-width: calc(var(--s) * 5.2); max-width: calc(var(--s) * 9.5); padding: calc(var(--s) * 0.16) calc(var(--s) * 0.34) calc(var(--s) * 0.2) calc(var(--s) * 0.4); border-radius: calc(var(--s) * 0.14); background: linear-gradient(90deg, color-mix(in srgb, var(--ac) 22%, var(--bg)) 0%, var(--bg) 45%); border: 1px solid color-mix(in srgb, var(--ac) 40%, transparent); box-shadow: 0 calc(var(--s) * 0.06) calc(var(--s) * 0.3) rgba(0, 0, 0, 0.55); text-align: left; overflow: hidden; color: var(--ac); }
+body.v2 .box.call::before { content: ""; position: absolute; inset: 0 auto 0 0; width: calc(var(--s) * 0.09); background: var(--ac); box-shadow: 0 0 calc(var(--s) * 0.2) var(--ac); }
+body.v2 .box.call .tag { font-size: calc(var(--s) * 0.24); font-weight: 700; letter-spacing: 0.14em; color: var(--ac); opacity: 0.9; margin-bottom: calc(var(--s) * 0.02); }
+body.v2 .box.call .big { font-size: calc(var(--s) * 0.92); line-height: 1.05; letter-spacing: 0.01em; }
+body.v2 .box.call .secs { font-size: 0.6em; color: #fff; opacity: 0.9; }
+body.v2 .box.call .sub { margin-top: calc(var(--s) * 0.07); font-size: calc(var(--s) * 0.34); font-weight: 600; color: rgba(255, 255, 255, 0.92); }
+body.v2 .box.call .cd { margin-top: calc(var(--s) * 0.12); height: calc(var(--s) * 0.07); border-radius: 99px; background: rgba(255, 255, 255, 0.12); overflow: hidden; }
+body.v2 .box.call .cd > div { height: 100%; width: 100%; background: var(--ac); border-radius: 99px; }
+body.v2 .box.call.pre { --ac: #74c0ff; color: #fff; }
+body.v2 .box.call.pre .big { font-size: calc(var(--s) * 0.6); }
+body.v2 .box.call.hp { --ac: #ff9a3c; }
+body.v2 .box.call.me { --ac: #ff5a52; color: #fff; background: linear-gradient(90deg, rgba(170, 30, 30, 0.9), rgba(90, 14, 14, 0.88)); border-radius: calc(var(--s) * 0.14); }
+body.v2 .box.call.dead { --ac: #ff5a52; color: #fff; background: linear-gradient(90deg, rgba(110, 16, 16, 0.92), var(--bg)); border: 1px solid rgba(255, 90, 80, 0.55); }
+body.v2 .box.call.dead .big { font-size: calc(var(--s) * 0.5); }
+/* The HP strip ("Faixa de vida" in the big text), the new way. */
+body.v2 .box.hp { text-align: left; border-radius: calc(var(--s) * 0.12); border: 1px solid rgba(255, 255, 255, 0.08); }
+body.v2 .box.hp .bar { height: calc(var(--s) * 0.2); border-radius: calc(var(--s) * 0.04); background: rgba(255, 255, 255, 0.1); }
+body.v2 .box.hp .fill { background: linear-gradient(180deg, #ff6b6b, #c4313b); }
+body.v2 .box.call .secs { display: inline-block; vertical-align: middle; margin-left: calc(var(--s) * 0.12); padding: calc(var(--s) * 0.03) calc(var(--s) * 0.14); border-radius: 99px; font-size: calc(var(--s) * 0.4); background: rgba(255, 255, 255, 0.12); color: #fff; }

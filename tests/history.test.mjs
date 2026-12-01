@@ -120,7 +120,7 @@ const hide = Object.assign((n) => (n === "B" ? "Jogador 2" : n), { text: (n) => 
 assert.equal(H.markText(ms[2], hide).head, "0:12 · ☠ Jogador 2 morreu");
 // The demo plays; its third fight is an "old" one.
 assert.ok(H.hasReplay(H.demoGet(H.DEMO[0].id)));
-assert.ok(!H.hasReplay(H.demoGet(H.DEMO[2].id)));
+assert.ok(!H.hasReplay(H.demoGet(H.DEMO.find((f) => f.old).id)));
 
 // A smaller "Quantas lutas guardar": how many fights the next save deletes
 // (the records' fights stay, like Store::save).
@@ -135,3 +135,46 @@ assert.ok(!H.hasReplay(H.demoGet(H.DEMO[2].id)));
   assert.equal(H.keepLoss(null, 50), 0);
 }
 console.log("history ok");
+
+// ---- "Agrupar por run" ----
+{
+  const m = 60_000;
+  const t0 = Date.UTC(2026, 10, 30, 23, 0);
+  const F = (at, code, won, low = 50) => ({ id: t0 + at * m, boss: "", code, won, duration_ms: 2 * m, low_pct: won ? 0 : low, my_dps: 1000 });
+  const list = [
+    F(0, 2301008, true), F(6, 2301006, true), F(12, 2301014, false, 80), F(17, 2301014, false, 30), F(22, 2301014, true),
+    // a new run at the Reator right after (no pause)
+    F(30, 2301008, true), F(36, 2301007, true), F(42, 2301014, false),
+    // a pause of more than 40 min: another run
+    F(120, 2301014, false),
+  ];
+  const runs = H.groupRuns(list.slice().reverse());
+  assert.equal(runs.length, 3);
+  const [c, b, a] = runs;
+  assert.equal(a.pulls, 5);
+  assert.equal(a.done, true);
+  assert.equal(a.wipes, 2);
+  assert.equal(JSON.stringify(a.bosses.map((x) => x.key)), JSON.stringify(["reator", "rahu", "ludra"]));
+  assert.equal(a.bosses[2].fights.length, 3);
+  assert.equal(a.time_ms, 24 * m);
+  assert.equal(b.done, false);
+  assert.equal(b.bosses[1].key, "ketu");
+  assert.equal(c.pulls, 1);
+  assert.equal(c.bosses[0].fights.length, 0);
+  assert.equal(c.bosses[1].short, "Rahu / Ketu");
+  assert.equal(H.durLong(3_600_000 + 26 * m + 48_000), "1:26:48");
+  assert.equal(H.durLong(5 * m + 45_000), "5:45");
+  const g = H.runGroup([
+    { id: 1, duration_ms: 1000, players: [{ name: "A", class: "x", dps: 10, deaths: 1, gs: 3000, cp: 5 }] },
+    { id: 2, duration_ms: 3000, players: [{ name: "A", class: "x", dps: 30, deaths: 0, gs: 3100, cp: 0 }, { name: "B", dps: 5 }] },
+  ]);
+  assert.equal(g[0].name, "A");
+  assert.equal(g[0].dps, 25);
+  assert.equal(g[0].best, 30);
+  assert.equal(g[0].deaths, 1);
+  assert.equal(g[0].gs, 3100);
+  assert.equal(g[0].cp, 5);
+  assert.equal(H.groupDps({ players: [{ dps: 2 }, { dps: 3 }] }), 5);
+  assert.equal(H.cleanOpts({ runs: false }).runs, false);
+  assert.equal(H.cleanOpts(null).runs, true);
+}

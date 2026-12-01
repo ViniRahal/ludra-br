@@ -407,6 +407,9 @@
       // counted from the skill that starts it, or from a long pause.
       for (const x of bosses[key].casts) if (x.resetBy === skill) boss.seen[`step:${x.skill}`] = 0;
       let text = c.title, sub = c.sub;
+      // A different line until another skill was seen n times (the Bomberman
+      // only comes with the Tornados after the first Urugugu).
+      if (c.subBefore && (boss.seen[c.subBefore.skill] || 0) < c.subBefore.n) sub = c.subBefore.sub;
       if (c.steps && c.steps.length) {
         const sk = `step:${skill}`, lastStep = boss.seen[`stepAt:${skill}`] || 0;
         if (at - lastStep > 20000) boss.seen[sk] = 0;
@@ -663,7 +666,7 @@
     const dead = shown.filter((x) => x.kind === "dead" && x.until > at);
     const rest = shown.filter((x) => x.kind !== "dead" && x.until > at && x.text !== c.text);
     const room = dead.length ? 1 : 2;
-    const item = { kind: c.kind, text: c.text, sub: c.sub, end: c.end || 0, until, ...(c.low ? { low: true } : {}) };
+    const item = { kind: c.kind, text: c.text, sub: c.sub, end: c.end || 0, until, at, ...(c.low ? { low: true } : {}), ...(c.death ? { death: true } : {}) };
     if (c.low) {
       const calls = rest.filter((x) => !x.low);
       // Another key's notice is replaced; a mechanic call is not.

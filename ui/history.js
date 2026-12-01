@@ -35,6 +35,139 @@
     if (!(d.getTime() > 0)) return "";
     return d.toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
   };
+  // ---- "Runs": the fights of one go at the raid, like QuestLog's history -----
+  // The Ludra raid's bosses in their order (ui/data.js codes, Normal and Hard).
+  const SLOTS = [
+    { key: "reator", name: "Reator de Fusão Central Abissal", short: "Reator", codes: [2301008, 2300284] },
+    { key: "rahu", name: "Rahu da Disjunção", short: "Rahu", codes: [2301006, 2300282] },
+    { key: "ketu", name: "Ketu da Disjunção", short: "Ketu", codes: [2301007, 2300283] },
+    { key: "ludra", name: "Ludra da Eternidade", short: "Ludra", codes: [2301014, 2300290] },
+  ];
+  const HARD = [2300284, 2300282, 2300283, 2300290];
+  const slotOf = (code) => SLOTS.find((x) => x.codes.includes(Number(code))) || null;
+  // A pause this long between two pulls starts a new run.
+  const RUN_GAP_MS = 40 * 60_000;
+  // "1:26:48" (with hours) or "5:45".
+  const durLong = (ms) => {
+    const s = Math.max(0, Math.round((Number(ms) || 0) / 1000));
+    const h = Math.floor(s / 3600);
+    const m = Math.floor((s % 3600) / 60);
+    const ss = String(s % 60).padStart(2, "0");
+    return h ? `${h}:${String(m).padStart(2, "0")}:${ss}` : `${m}:${ss}`;
+  };
+  // The saved fights (any order) in runs, newest run first. A run ends with a
+  // kill of its last boss (Ludra; another boss: its kill), a pause of more than
+  // 40 min, or a new start at the Reator after a later boss.
+  function groupRuns(list) {
+    const fights = (Array.isArray(list) ? list : []).filter((f) => f && Number(f.id) > 0).slice().sort((a, b) => a.id - b.id);
+    const runs = [];
+    let cur = null;
+    for (const f of fights) {
+      const slot = slotOf(f.code);
+      const raid = !!slot;
+      let fresh = !cur || f.id - cur.end > RUN_GAP_MS || cur.done || cur.raid !== raid;
+      if (!fresh && raid && slot.key === "reator" && cur.fights.some((x) => (slotOf(x.code) || {}).key !== "reator")) fresh = true;
+      if (!fresh && !raid && cur.fights[0].code !== f.code) fresh = true;
+      if (fresh) {
+        cur = { id: f.id, raid, fights: [], end: 0, done: false };
+        runs.push(cur);
+      }
+      cur.fights.push(f);
+      cur.end = Math.max(cur.end, f.id + (Number(f.duration_ms) || 0));
+      if (f.won && (!raid || slot.key === "ludra")) cur.done = true;
+    }
+    return runs.map(finishRun).reverse();
+  }
+  function finishRun(r) {
+    const fights = r.fights;
+    const hard = fights.some((f) => HARD.includes(Number(f.code)));
+    let bosses;
+    if (r.raid) {
+      const has = (k) => fights.some((f) => slotOf(f.code).key === k);
+      // Boss 2 is Rahu or Ketu (each PT has its own); none yet: "Rahu / Ketu".
+      const two = has("ketu") && !has("rahu") ? ["ketu"] : has("rahu") ? ["rahu", ...(has("ketu") ? ["ketu"] : [])] : ["rahu"];
+      bosses = ["reator", ...two, "ludra"].map((k) => {
+        const slot = SLOTS.find((x) => x.key === k);
+        const fs = fights.filter((f) => slotOf(f.code).key === k);
+        const shortName = k === "rahu" && !fs.length && !has("ketu") ? "Rahu / Ketu" : slot.short;
+        return { key: k, name: fs.length ? fs[0].boss || slot.name : shortName, short: shortName, fights: fs, kill: fs.find((f) => f.won) || null };
+      });
+    } else {
+      const name = fights[0].boss || "Boss";
+      bosses = [{ key: "boss", name, short: name, fights, kill: fights.find((f) => f.won) || null }];
+    }
+    let w = 0;
+    let sum = 0;
+    for (const f of fights) {
+      const d = Math.max(1, Number(f.duration_ms) || 0);
+      if (f.my_dps > 0) {
+        sum += f.my_dps * d;
+        w += d;
+      }
+    }
+    return {
+      id: r.id,
+      raid: r.raid,
+      hard,
+      title: r.raid ? "Ludra" : bosses[0].name,
+      fights,
+      start: r.id,
+      end: r.end,
+      time_ms: r.end - r.id,
+      done: r.done,
+      pulls: fights.length,
+      wipes: fights.filter((f) => !f.won).length,
+      bests: fights.filter((f) => f.best).length,
+      my_dps: w ? sum / w : 0,
+      bosses,
+    };
+  }
+  // "Hoje", "Ontem" or "sábado, 28 de novembro", for the run list's days.
+  function dayLabel(ms, now) {
+    const d = new Date(Number(ms) || 0);
+    const n = new Date(Number(now) || Date.now());
+    const key = (x) => `${x.getFullYear()}-${x.getMonth()}-${x.getDate()}`;
+    if (key(d) === key(n)) return "Hoje";
+    const y = new Date(n);
+    y.setDate(n.getDate() - 1);
+    if (key(d) === key(y)) return "Ontem";
+    return d.toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long" });
+  }
+  // The group over the run's pulls (each fight from history_get): DPS weighted
+  // by each pull's length, best pull, deaths, the last GS and CP seen.
+  function runGroup(fights) {
+    const by = new Map();
+    for (const f of fights || []) {
+      if (!f) continue;
+      const d = Math.max(1, Number(f.duration_ms) || 0);
+      for (const p of f.players || []) {
+        const k = String(p.name || "").trim();
+        if (!k) continue;
+        let g = by.get(k);
+        if (!g) {
+          g = { name: k, class: p.class, me: !!p.me, w: 0, sum: 0, best: 0, deaths: 0, gs: 0, cp: 0, pulls: 0, at: 0 };
+          by.set(k, g);
+        }
+        g.pulls += 1;
+        g.sum += (Number(p.dps) || 0) * d;
+        g.w += d;
+        g.best = Math.max(g.best, Number(p.dps) || 0);
+        g.deaths += Number(p.deaths) || 0;
+        g.me = g.me || !!p.me;
+        if (p.class) g.class = p.class;
+        if (f.id >= g.at) {
+          g.at = f.id;
+          if (p.gs > 0) g.gs = p.gs;
+          if (p.cp > 0) g.cp = p.cp;
+        }
+        if (!g.gs && p.gs > 0) g.gs = p.gs;
+        if (!g.cp && p.cp > 0) g.cp = p.cp;
+      }
+    }
+    return [...by.values()].map((g) => ({ name: g.name, class: g.class, me: g.me, dps: g.w ? g.sum / g.w : 0, best: g.best, deaths: g.deaths, gs: g.gs, cp: g.cp, pulls: g.pulls })).sort((a, b) => b.dps - a.dps);
+  }
+  // The group's DPS on one pull.
+  const groupDps = (f) => ((f && f.players) || []).reduce((s, p) => s + (Number(p.dps) || 0), 0);
   // The big text when a record falls.
   const bestCall = (b) => {
     const boss = (b && b.boss) || "boss";
@@ -79,11 +212,11 @@
   const OPTS_KEY = "ludra:hist";
   const KEEP_CHOICES = [50, 100, 200, 300, 500, 1000];
   const SPEEDS = [1, 2, 5, 10, 20];
-  const OPTS_DEFAULTS = { timeline: true, keep: 300, showMech: true, showDeaths: true, showStagger: true, showRevive: true, speed: 5 };
+  const OPTS_DEFAULTS = { runs: true, timeline: true, keep: 300, showMech: true, showDeaths: true, showStagger: true, showRevive: true, speed: 5 };
   function cleanOpts(raw) {
     const o = { ...OPTS_DEFAULTS };
     if (!raw || typeof raw !== "object") return o;
-    for (const k of ["timeline", "showMech", "showDeaths", "showStagger", "showRevive"]) if (typeof raw[k] === "boolean") o[k] = raw[k];
+    for (const k of ["runs", "timeline", "showMech", "showDeaths", "showStagger", "showRevive"]) if (typeof raw[k] === "boolean") o[k] = raw[k];
     if (KEEP_CHOICES.includes(Number(raw.keep))) o.keep = Number(raw.keep);
     if (SPEEDS.includes(Number(raw.speed))) o.speed = Number(raw.speed);
     return o;
@@ -212,11 +345,11 @@
 
   // ---- demo (no game, no backend) -------------------------------------------
   const DEMO_PLAYERS = [
-    { name: "Dark", class: "assassin", me: true, dps: 81100, total: 13.7e6, deaths: 1, cp: 193600 },
-    { name: "IndioBala", class: "chanter", me: false, dps: 40000, total: 6.8e6, deaths: 0, cp: 196700 },
-    { name: "JSHOW", class: "sorcerer", me: false, dps: 36600, total: 6.2e6, deaths: 0, cp: 173800 },
-    { name: "Tankão", class: "templar", me: false, dps: 15500, total: 2.6e6, deaths: 0, cp: 162300 },
-    { name: "RickSanchez", class: "cleric", me: false, dps: 7900, total: 1.3e6, deaths: 2, cp: 131800 },
+    { name: "Dark", gs: 3120, class: "assassin", me: true, dps: 81100, total: 13.7e6, deaths: 1, cp: 193600 },
+    { name: "IndioBala", gs: 3205, class: "chanter", me: false, dps: 40000, total: 6.8e6, deaths: 0, cp: 196700 },
+    { name: "JSHOW", gs: 2980, class: "sorcerer", me: false, dps: 36600, total: 6.2e6, deaths: 0, cp: 173800 },
+    { name: "Tankão", gs: 3050, class: "templar", me: false, dps: 15500, total: 2.6e6, deaths: 0, cp: 162300 },
+    { name: "RickSanchez", gs: 2890, class: "cleric", me: false, dps: 7900, total: 1.3e6, deaths: 2, cp: 131800 },
   ];
   function demoTimeline(ms) {
     const out = [];
@@ -231,11 +364,32 @@
     return out;
   }
   const now0 = Date.now();
-  const DEMO = [
-    { id: now0 - 3600_000, boss: "Ludra da Eternidade", code: 2301014, won: true, duration_ms: 169000, low_pct: 0, my_dps: 81100, best: true },
-    { id: now0 - 5400_000, boss: "Ludra da Eternidade", code: 2301014, won: false, duration_ms: 141000, low_pct: 43.5, my_dps: 74200, best: false },
-    { id: now0 - 7200_000, boss: "Rahu da Disjunção", code: 2301006, won: true, duration_ms: 122000, low_pct: 0, my_dps: 69800, best: true },
-  ];
+  // Two runs: today's (Reator, Rahu, Ludra with wipes, then the kill) and
+  // yesterday's, not finished. Newest first, like history_list.
+  const DEMO = (() => {
+    const out = [];
+    const add = (at, boss, code, won, sec, low, dps, extra) => out.push({ id: at, boss, code, won, duration_ms: sec * 1000, low_pct: won ? 0 : low, my_dps: dps, best: false, ...extra });
+    let t = now0 - 2 * 3600_000;
+    add(t, "Reator de Fusão Central Abissal", 2301008, true, 113, 0, 66500);
+    t += 6 * 60_000;
+    add(t, "Rahu da Disjunção", 2301006, true, 122, 0, 69800, { best: true, old: true });
+    const lows = [84.8, 48.1, 29.1, 25.1, 8.1, 52.5, 45.8, 43.5];
+    t += 8 * 60_000;
+    for (const low of lows) {
+      add(t, "Ludra da Eternidade", 2301014, false, Math.round(60 + (100 - low) * 2.2), low, 70000 + Math.round(low * 50));
+      t += 5 * 60_000;
+    }
+    add(t, "Ludra da Eternidade", 2301014, true, 169, 0, 81100, { best: true });
+    let y = now0 - 26 * 3600_000;
+    add(y, "Reator de Fusão Central Abissal", 2301008, true, 131, 0, 61200);
+    y += 7 * 60_000;
+    add(y, "Rahu da Disjunção", 2301006, true, 140, 0, 64100);
+    for (const low of [91.2, 72.6, 52.5, 47.7]) {
+      y += 6 * 60_000;
+      add(y, "Ludra da Eternidade", 2301014, false, Math.round(60 + (100 - low) * 2.2), low, 66000);
+    }
+    return out.reverse();
+  })();
   // The demo's replay: HP each second (a pause at the Bingo), a few calls and deaths.
   function demoReplay(f) {
     const hp = [];
@@ -271,9 +425,9 @@
     return {
       ...f,
       // The third demo fight is an "old" one: no replay, the friendly note.
-      ...(f === DEMO[2] ? {} : demoReplay(f)),
+      ...(f.old ? {} : demoReplay(f)),
       me: "Dark",
-      players: DEMO_PLAYERS.map((p) => ({ ...p, dps: p.me ? f.my_dps : p.dps })),
+      players: DEMO_PLAYERS.map((p, i) => ({ ...p, dps: p.me ? f.my_dps : Math.round((p.dps * f.my_dps) / 81100), deaths: f.won ? p.deaths : (i + Math.round(f.low_pct)) % 3 })),
       timeline: demoTimeline(f.duration_ms),
       skills_me: [
         { id: 1, name: "Golpe Sombrio", total: 4.1e6, hits: 120, crit_pct: 61, share: 30, max: 98000, dps: 24300 },
@@ -285,10 +439,10 @@
   };
   const DEMO_BESTS = [
     { boss: "Ludra da Eternidade", code: 2301014, character: "Dark", dps: 81100, id: DEMO[0].id, at_ms: DEMO[0].id },
-    { boss: "Rahu da Disjunção", code: 2301006, character: "Dark", dps: 69800, id: DEMO[2].id, at_ms: DEMO[2].id },
+    { boss: "Rahu da Disjunção", code: 2301006, character: "Dark", dps: 69800, id: DEMO.find((f) => f.old).id, at_ms: DEMO.find((f) => f.old).id },
   ];
 
-  root.LudraHistory = { num, dur, result, when, bestCall, series, niceTop, bossesOf, demoGet, DEMO, DEMO_BESTS, OPTS_DEFAULTS, KEEP_CHOICES, SPEEDS, cleanOpts, hasReplay, replayEnd, collectMarks, marksOf, hpAt, lastMech, aliveAt, nearestMark, shownKinds, markText, keepLoss };
+  root.LudraHistory = { groupRuns, runGroup, groupDps, dayLabel, durLong, SLOTS, RUN_GAP_MS, num, dur, result, when, bestCall, series, niceTop, bossesOf, demoGet, DEMO, DEMO_BESTS, OPTS_DEFAULTS, KEEP_CHOICES, SPEEDS, cleanOpts, hasReplay, replayEnd, collectMarks, marksOf, hpAt, lastMech, aliveAt, nearestMark, shownKinds, markText, keepLoss };
 
   // ---- the page --------------------------------------------------------------
   const doc = root.document;
@@ -337,6 +491,7 @@
   };
   const optBox = pane.querySelector(".hOpts");
   const optUi = optBox && {
+    runs: optBox.querySelector(".hRuns"),
     timeline: optBox.querySelector(".hTimeline"),
     keep: optBox.querySelector(".hKeep"),
     showMech: optBox.querySelector(".hShowMech"),
@@ -349,7 +504,7 @@
   // apply to every fight already saved with a timeline.
   function showOpts() {
     if (!optUi) return;
-    for (const k of ["timeline", "showMech", "showDeaths", "showStagger", "showRevive"]) if (optUi[k]) optUi[k].checked = opts[k];
+    for (const k of ["runs", "timeline", "showMech", "showDeaths", "showStagger", "showRevive"]) if (optUi[k]) optUi[k].checked = opts[k];
     if (optUi.keep) optUi.keep.value = String(opts.keep);
     if (optUi.speed) optUi.speed.value = String(opts.speed);
   }
@@ -358,7 +513,10 @@
     saveOpts();
     showOpts();
     if (k === "timeline" || k === "keep") sendOpts();
-    if (k === "speed") {
+    if (k === "runs") {
+      openRun = null;
+      renderList();
+    } else if (k === "speed") {
       const now = view && view.querySelector(".hSpeedNow");
       if (now) now.value = String(opts.speed);
     }
@@ -389,7 +547,7 @@
     optUi.keep.closest(".switch").after(ask);
   }
   if (optUi) {
-    for (const k of ["timeline", "showMech", "showDeaths", "showStagger", "showRevive"]) optUi[k]?.addEventListener("change", () => setOpt(k, optUi[k].checked));
+    for (const k of ["runs", "timeline", "showMech", "showDeaths", "showStagger", "showRevive"]) optUi[k]?.addEventListener("change", () => setOpt(k, optUi[k].checked));
     optUi.keep?.addEventListener("change", () => askKeep(Number(optUi.keep.value)));
     optUi.speed?.addEventListener("change", () => setOpt("speed", Number(optUi.speed.value)));
   }
@@ -406,8 +564,16 @@
   const filter = pane.querySelector(".hFilter");
   const bestBox = pane.querySelector(".hBests");
   const view = pane.querySelector(".hView");
+  const grid = pane.querySelector(".hGrid");
+  const topBox = pane.querySelector(".hTop");
+  // The open run's page, then the open pull below it.
+  const runBox = el("div", "hRunBox");
+  const fightBox = el("div", "hFightBox");
+  view.append(runBox, fightBox);
   let list = [];
   let open = null; // the fight shown
+  let openRun = null; // the run shown (its first fight's id), with "Agrupar por run"
+  const full = new Map(); // fights read with history_get, by id
 
   async function refresh() {
     try {
@@ -441,6 +607,11 @@
 
   function renderList() {
     listBox.replaceChildren();
+    pane.classList.toggle("hByRun", !!opts.runs);
+    if (topBox) topBox.hidden = !!opts.runs;
+    if (opts.runs) return renderRuns();
+    runBox.replaceChildren();
+    if (grid) grid.hidden = false;
     const shown = list.filter((f) => !filter || !filter.value || f.boss === filter.value);
     if (!shown.length) {
       listBox.append(el("p", "note", list.length ? "Nenhuma luta desse boss." : "Nenhuma luta salva ainda. Cada luta contra um boss fica salva aqui quando termina."));
@@ -461,6 +632,203 @@
       row.addEventListener("click", () => show(f.id));
       listBox.append(row);
     }
+  }
+
+  // ---- "Agrupar por run" ---------------------------------------------------------
+  // A boss's round picture: the first letter on its color (no game art here).
+  const BOSS_TINT = { reator: "#3d7bd9", rahu: "#c0392b", ketu: "#8e44ad", ludra: "#6c4bd6", boss: "#5b6577" };
+  function bossBadge(b, cls) {
+    const k = BOSS_TINT[b.key] ? b.key : "boss";
+    const e = el("span", `hBadge ${cls || ""}${b.kill ? " kill" : b.fights && b.fights.length ? " tried" : " none"}`, (b.short || b.name || "?").slice(0, 1).toUpperCase());
+    e.style.setProperty("--t", BOSS_TINT[k]);
+    e.title = `${b.name}: ${b.kill ? "abatido" : b.fights && b.fights.length ? "não abatido" : "não chegou"}`;
+    return e;
+  }
+  function statusPill(r) {
+    return r.done ? el("span", "hPill won", `⚑ ${durLong(r.time_ms)}`) : el("span", "hPill wipe", "✕ Não concluída");
+  }
+  function diffTag(r) {
+    return el("span", `hTag${r.hard ? " hard" : ""}`, r.raid ? (r.hard ? "Difícil" : "Normal") : "Boss");
+  }
+
+  function renderRuns() {
+    const runs = groupRuns(list);
+    const run = openRun != null && runs.find((r) => r.id === openRun);
+    if (run) {
+      if (grid) grid.hidden = true;
+      return renderRun(run);
+    }
+    openRun = null;
+    runBox.replaceChildren();
+    if (grid) grid.hidden = false;
+    if (!runs.length) {
+      listBox.append(el("p", "note", "Nenhuma luta salva ainda. Cada luta contra um boss fica salva aqui quando termina, junto com as outras da mesma run."));
+      return;
+    }
+    let day = null;
+    let box = null;
+    let count = null;
+    for (const r of runs) {
+      const d = dayLabel(r.start);
+      if (d !== day) {
+        day = d;
+        const h = el("div", "hDay");
+        count = el("span", "hDayN", "0");
+        h.append(el("b", "", d), count);
+        box = el("div", "hRuns");
+        listBox.append(h, box);
+      }
+      count.textContent = String(Number(count.textContent) + 1);
+      const row = el("button", `hRunRow${r.done ? " done" : ""}`);
+      row.type = "button";
+      const who = el("div", "hRunWho");
+      const line = el("div", "hRunName");
+      line.append(el("b", "", r.title), diffTag(r));
+      const time = new Date(r.start).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
+      const sub = [time, `${r.pulls} ${r.pulls === 1 ? "luta" : "lutas"} contra chefes`];
+      if (r.wipes) sub.push(`${r.wipes} ${r.wipes === 1 ? "wipe" : "wipes"}`);
+      if (r.bests) sub.push(`🏆 ${r.bests === 1 ? "recorde" : `${r.bests} recordes`}`);
+      who.append(line, el("span", "hRunSub", sub.join(" · ")));
+      const dps = el("div", "hRunDps");
+      dps.append(el("b", "", r.my_dps > 0 ? short(r.my_dps) : "-"), el("span", "", "seu DPS"));
+      const heads = el("div", "hRunBosses");
+      for (const b of r.bosses) heads.append(bossBadge(b));
+      const pic = bossBadge(r.bosses[r.bosses.length - 1], "big");
+      row.append(pic, who, statusPill(r), dps, heads, el("span", "hRunGo", "›"));
+      row.addEventListener("click", () => openRunPage(r.id));
+      box.append(row);
+    }
+  }
+  // "19,4K" like QuestLog (the list's big number).
+  const short = (n) => {
+    n = Number(n) || 0;
+    if (n >= 1e6) return `${(n / 1e6).toFixed(1).replace(".", ",")}M`;
+    if (n >= 1000) return `${(n / 1000).toFixed(1).replace(".", ",")}K`;
+    return String(Math.round(n));
+  };
+  function openRunPage(id) {
+    openRun = id;
+    open = null;
+    stopReplay();
+    curReplay = null;
+    fightBox.replaceChildren();
+    renderList();
+    if (scroller) scroller.scrollTop = 0;
+  }
+  async function getFull(id) {
+    if (full.has(id)) return full.get(id);
+    let f = null;
+    try {
+      f = await call("history_get", { id });
+    } catch {}
+    if (f) full.set(id, f);
+    return f;
+  }
+
+  function renderRun(r) {
+    runBox.replaceChildren();
+    const page = el("div", "hRunPage");
+    const back = el("button", "btn hBack", "‹ Todas as runs");
+    back.type = "button";
+    back.addEventListener("click", () => {
+      openRun = null;
+      open = null;
+      stopReplay();
+      curReplay = null;
+      fightBox.replaceChildren();
+      renderList();
+    });
+    const head = el("div", "card hRunHead");
+    const title = el("div", "hRunTitle");
+    const line = el("div", "hRunName");
+    line.append(el("b", "", r.title), diffTag(r), statusPill(r));
+    const dateTxt = new Date(r.start).toLocaleString("pt-BR", { weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" });
+    title.append(line, el("span", "hRunSub", dateTxt.charAt(0).toUpperCase() + dateTxt.slice(1)));
+    const stats = el("div", "hRunStats");
+    const stat = (v, l) => {
+      const x = el("div", "hStat");
+      x.append(el("b", "", v), el("span", "", l));
+      return x;
+    };
+    stats.append(stat(durLong(r.time_ms), "tempo total"), stat(String(r.pulls), r.pulls === 1 ? "luta" : "lutas"), stat(String(r.wipes), r.wipes === 1 ? "wipe" : "wipes"), stat(r.my_dps > 0 ? short(r.my_dps) : "-", "seu DPS"));
+    head.append(title, stats);
+
+    // One card per boss, with its pulls.
+    const cards = el("div", "hBossCards");
+    const dpsCells = [];
+    for (const b of r.bosses) {
+      const c = el("div", `card hBossCard${b.kill ? " kill" : b.fights.length ? " tried" : " none"}`);
+      const top = el("div", "hBossTop");
+      const nameBox = el("div", "hBossName");
+      nameBox.append(el("b", "", b.name), el("span", `hBossRes${b.kill ? " won" : ""}`, b.kill ? "Abatido" : b.fights.length ? "Não abatido" : "Não chegou"));
+      top.append(bossBadge(b, "big"), nameBox);
+      c.append(top);
+      const nums = el("div", "hBossNums");
+      const killT = el("div", "hStat");
+      killT.append(el("b", "", b.kill ? dur(b.kill.duration_ms) : b.fights.length ? `até ${pctText(Math.min(...b.fights.map((f) => Number(f.low_pct) || 100)))}` : "-"), el("span", "", b.kill ? "tempo da luta" : "mais perto"));
+      const gd = el("div", "hStat");
+      const gdv = el("b", "", "…");
+      gd.append(gdv, el("span", "", "DPS do grupo"));
+      nums.append(killT, gd);
+      c.append(nums);
+      const pick = b.kill || b.fights[b.fights.length - 1];
+      if (pick) dpsCells.push([gdv, pick.id]);
+      else gdv.textContent = "-";
+      if (b.fights.length) {
+        const chips = el("div", "hChips");
+        b.fights.forEach((f, i) => {
+          const ch = el("button", `hChip${f.won ? " won" : " wipe"}${open && open.id === f.id ? " isOpen" : ""}`, String(i + 1));
+          ch.type = "button";
+          ch.dataset.id = String(f.id);
+          ch.title = `Luta ${i + 1}: ${result(f)} · ${dur(f.duration_ms)} · seu DPS ${num(f.my_dps)}/s${f.best ? " · 🏆 recorde" : ""}`;
+          ch.addEventListener("click", () => openPull(f.id));
+          chips.append(ch);
+        });
+        c.append(el("span", "hChipsHead", b.fights.length > 1 ? `${b.fights.length} tentativas (clique para abrir)` : "Clique para abrir a luta"), chips);
+      }
+      cards.append(c);
+    }
+
+    // The group over the whole run.
+    const gcard = el("div", "card hGroup");
+    gcard.append(el("h3", "hH", "Grupo"));
+    const table = el("div", "hGTable");
+    table.append(gHead());
+    const gnote = el("p", "note", "Carregando…");
+    gcard.append(table, gnote);
+
+    page.append(back, head, cards, gcard);
+    runBox.append(page);
+
+    Promise.all(r.fights.map((f) => getFull(f.id))).then((fs) => {
+      if (openRun !== r.id) return;
+      for (const [cell, id] of dpsCells) {
+        const f = fs.find((x) => x && x.id === id);
+        cell.textContent = f && groupDps(f) > 0 ? short(groupDps(f)) : "-";
+      }
+      const rows = runGroup(fs);
+      const nm = namesOf(rows);
+      const top = Math.max(1, ...rows.map((g) => g.dps));
+      gnote.textContent = rows.length ? `Média de todas as ${r.pulls} lutas da run (o DPS de cada luta pesa pelo tempo dela). "Melhor" é a melhor luta de cada um.` : "O medidor não pegou ninguém nessa run.";
+      for (const g of rows) {
+        const row = el("div", `hGRow${g.me ? " me" : ""}`);
+        row.style.setProperty("--c", COLORS[g.class] || "#8892a6");
+        row.style.setProperty("--w", `${Math.round((g.dps / top) * 100)}%`);
+        const who = el("span", "hGWho");
+        who.append(icon(g.class), el("span", "hGName", nm(g.name, { me: g.me, cls: g.class })));
+        row.append(who, el("span", "hGDps", short(g.dps)), el("span", "", short(g.best)), el("span", g.deaths ? "hGDead" : "hGZero", String(g.deaths)), el("span", "", g.gs ? g.gs.toLocaleString("pt-BR") : "-"), el("span", "", g.cp ? short(g.cp) : "-"));
+        table.append(row);
+      }
+    });
+  }
+  function gHead() {
+    const h = el("div", "hGRow hGCols");
+    for (const t of ["Jogador", "DPS", "Melhor", "Mortes", "Gear score", "Poder"]) h.append(el("span", "", t));
+    return h;
+  }
+  function openPull(id) {
+    for (const c of runBox.querySelectorAll(".hChip")) c.classList.toggle("isOpen", c.dataset.id === String(id));
+    show(id).then(() => fightBox.scrollIntoView({ behavior: "smooth", block: "start" }));
   }
 
   function renderBests(bests) {
@@ -493,10 +861,10 @@
       f = await call("history_get", { id });
     } catch {}
     open = f;
-    renderList();
-    view.replaceChildren();
+    if (!opts.runs) renderList();
+    fightBox.replaceChildren();
     if (!f) {
-      view.append(el("p", "note", "Não deu para abrir essa luta."));
+      fightBox.append(el("p", "note", "Não deu para abrir essa luta."));
       return;
     }
     const card = el("div", `card fight hFight${f.won ? " won" : " wipe"}`);
@@ -557,7 +925,7 @@
     del.addEventListener("click", () => askDelete(f, acts));
     acts.append(copy, del, note);
     card.append(acts);
-    view.append(card);
+    fightBox.append(card);
 
     const s = series(f.timeline);
     const playerInfo = (name) => {
@@ -1058,7 +1426,8 @@
       open = null;
       stopReplay();
       curReplay = null;
-      view.replaceChildren();
+      fightBox.replaceChildren();
+      full.delete(f.id);
       refresh();
     });
     acts.after(ask);

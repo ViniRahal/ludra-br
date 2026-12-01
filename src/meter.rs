@@ -755,7 +755,19 @@ impl Meter {
                 let max = self.storage.get_mob_hp(a).or_else(|| self.storage.spawn_max_hp(a)).filter(|m| *m > 0)? as f64;
                 Some(((cur / max).clamp(0.0, 1.0) * 1000.0).round() / 10.0)
             }),
-            players: rows.iter().map(|r| crate::history::FightPlayer { name: r.name.clone(), class: r.class.clone(), me: r.me, dps: r.dps, total: r.total, deaths: r.deaths, cp: r.cp }).collect(),
+            players: rows
+                .iter()
+                .map(|r| crate::history::FightPlayer {
+                    name: r.name.clone(),
+                    class: r.class.clone(),
+                    me: r.me,
+                    dps: r.dps,
+                    total: r.total,
+                    deaths: r.deaths,
+                    cp: r.cp,
+                    gs: party.iter().find(|m| m.name == r.name.trim()).map(|m| m.gs).or_else(|| me_info.as_ref().filter(|_| r.me).map(|m| m.gs)).unwrap_or(0),
+                })
+                .collect(),
             // "Linha do tempo": the gauge (its breaks), the deaths with what
             // killed, and the frames (who is down, who got up again).
             stagger: boss.as_ref().filter(|b| b.id == d.target_id).and_then(|b| b.stagger),

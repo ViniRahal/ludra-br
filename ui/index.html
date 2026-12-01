@@ -127,6 +127,7 @@
           <label class="row"><span>Fundo</span><input type="range" class="bgOpacity" min="0" max="100" step="5" /></label>
           <details class="more">
             <summary>O que mostrar</summary>
+            <label class="switch"><span>Visual dos avisos</span><select class="callStyle"><option value="novo">Novo (cartão com barra de tempo)</option><option value="antigo">Antigo (só o texto)</option></select></label>
             <label class="switch"><span>O que te matou (quando você morre)</span><input type="checkbox" class="showRecap" /></label>
             <label class="switch"><span>Quem da party morreu</span><input type="checkbox" class="deathCalls" /></label>
             <label class="switch"><span>Stagger (quase cheio e quebrou)</span><input type="checkbox" class="staggerCalls" /></label>
@@ -138,7 +139,7 @@
         <div class="card ovlCard" data-ovl="boss">
           <div class="cardHead">Vida do boss</div>
           <label class="switch"><span>Mostrar na tela (vida, aggro, enrage)</span><input type="checkbox" class="bossOn" /></label>
-          <label class="switch"><span>Visual</span><select class="bossTheme"><option value="moldura">B: Moldura do jogo</option><option value="natural">A: Natural (sem caixa)</option><option value="minimo">C: Mínimo</option><option value="caixa">D: Caixa escura</option></select></label>
+          <label class="switch"><span>Visual</span><select class="bossTheme"><option value="novo">Novo (combina com o medidor)</option><option value="moldura">B: Moldura do jogo</option><option value="natural">A: Natural (sem caixa)</option><option value="minimo">C: Mínimo</option><option value="caixa">D: Caixa escura</option></select></label>
           <label class="row"><span>Tamanho</span><input type="range" class="bossScale" min="60" max="180" step="10" /></label>
           <label class="row"><span>Opacidade</span><input type="range" class="bossAlpha" min="20" max="100" step="5" /></label>
           <details class="more">
@@ -242,6 +243,7 @@
       <!-- Closed by default, above the list: reachable without scrolling past an open fight. -->
       <details class="card hOpts">
         <summary class="cardHead">Opções do histórico</summary>
+        <label class="switch"><span>Agrupar as lutas por run (Reator, Rahu/Ketu e Ludra juntos, com os wipes dentro)</span><input type="checkbox" class="hRuns" /></label>
         <label class="switch"><span>Salvar a linha do tempo de cada luta (vida do boss, mecânicas, mortes)</span><input type="checkbox" class="hTimeline" /></label>
         <label class="switch"><span>Quantas lutas guardar</span><select class="hKeep"><option value="50">50</option><option value="100">100</option><option value="200">200</option><option value="300">300 (padrão)</option><option value="500">500</option><option value="1000">1000</option></select></label>
         <p class="note sub">Passando do número, as lutas mais antigas são apagadas quando a próxima luta for salva. As lutas dos recordes 🏆 ficam.</p>

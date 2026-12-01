@@ -60,6 +60,9 @@ pub struct FightPlayer {
     pub total: f64,
     pub deaths: i32,
     pub cp: i64,
+    /// Gear score, from the party list (0: not known; old fights).
+    #[serde(default)]
+    pub gs: i32,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Default)]
@@ -531,7 +534,7 @@ mod tests {
     use super::*;
 
     fn player(name: &str, me: bool, total: f64, time_ms: i64) -> FightPlayer {
-        FightPlayer { name: name.into(), class: "ranger".into(), me, dps: total / (time_ms as f64 / 1000.0), total, deaths: 0, cp: 0 }
+        FightPlayer { name: name.into(), class: "ranger".into(), me, dps: total / (time_ms as f64 / 1000.0), total, deaths: 0, cp: 0, gs: 0 }
     }
 
     fn sample(now: i64, target: i32, time_ms: i64, pct: f64, totals: (f64, f64)) -> Sample {
