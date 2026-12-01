@@ -663,7 +663,7 @@
     const dead = shown.filter((x) => x.kind === "dead" && x.until > at);
     const rest = shown.filter((x) => x.kind !== "dead" && x.until > at && x.text !== c.text);
     const room = dead.length ? 1 : 2;
-    const item = { kind: c.kind, text: c.text, sub: c.sub, end: c.end || 0, until, ...(c.low ? { low: true } : {}) };
+    const item = { kind: c.kind, text: c.text, sub: c.sub, end: c.end || 0, until, at, ...(c.low ? { low: true } : {}), ...(c.death ? { death: true } : {}) };
     if (c.low) {
       const calls = rest.filter((x) => !x.low);
       // Another key's notice is replaced; a mechanic call is not.

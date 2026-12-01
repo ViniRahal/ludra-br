@@ -36,7 +36,11 @@ function style() {
   r.setProperty("--s", `${look.size}px`);
   r.setProperty("--fg", look.fg);
   r.setProperty("--bg", rgba(look.bg, look.bgOpacity ?? 0.8));
+  // "Visual dos avisos": the new cards unless "antigo".
+  document.body.classList.toggle("v2", look.style !== "antigo");
 }
+// The new cards: what kind of call it is, in a small tag over the title.
+const TAGS = { pre: "EM BREVE", hp: "VIDA DO BOSS", me: "EM VOCÊ", dead: "VOCÊ MORREU" };
 
 let lastKey = "";
 function render() {
@@ -60,10 +64,20 @@ function render() {
       const big = document.createElement("div");
       big.className = "big";
       const t = document.createElement("span");
-      t.textContent = x.text;
+      // "Em breve: ORBES": in the new cards the tag says "EM BREVE", the title only the mechanic.
+      const v2 = document.body.classList.contains("v2");
+      const soon = /^Em breve: /.test(x.text || "");
+      t.textContent = v2 && soon ? x.text.replace(/^Em breve: /, "") : x.text;
+      const tag = v2 && (x.death ? "" : soon ? TAGS.pre : x.kind === "pre" ? "" : TAGS[x.kind]);
+      if (tag) {
+        const tg = document.createElement("div");
+        tg.className = "tag";
+        tg.textContent = tag;
+        box.append(tg);
+      }
       big.append(t);
       if (x.end) {
-        big.append(document.createTextNode(" — "));
+        big.append(document.createTextNode(v2 ? " " : " — "));
         const s = document.createElement("span");
         s.className = "secs";
         big.append(s);
@@ -87,6 +101,14 @@ function render() {
         box.append(list);
       }
       box.dataset.end = String(x.end || 0);
+      box.dataset.start = String(x.at || now);
+      // The new cards: a bar that runs out with the countdown.
+      if (x.end) {
+        const cd = document.createElement("div");
+        cd.className = "cd";
+        cd.append(document.createElement("div"));
+        box.append(cd);
+      }
       kids.push(box);
     }
     if (preview) {
@@ -107,6 +129,11 @@ function render() {
   for (const box of stack.querySelectorAll(".call")) {
     const s = box.querySelector(".secs");
     if (s) s.textContent = secs(Math.max(0, Number(box.dataset.end) - now));
+    const cd = box.querySelector(".cd > div");
+    if (cd) {
+      const end = Number(box.dataset.end), start = Number(box.dataset.start);
+      cd.style.width = `${Math.max(0, Math.min(100, ((end - now) / Math.max(1, end - start)) * 100)).toFixed(1)}%`;
+    }
   }
   reportArea();
 }

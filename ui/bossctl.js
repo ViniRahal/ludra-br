@@ -18,7 +18,13 @@
   };
   let on = get("bossOn", true);
   const themeSel = document.querySelector(".bossTheme");
-  let theme = get("bossTheme", "moldura");
+  let theme = get("bossTheme", "novo");
+  // 0.7.37: the new look ("Novo") once for everyone, then each player's own choice.
+  if (!get("bossNovo", false)) {
+    theme = "novo";
+    set("bossTheme", theme);
+    set("bossNovo", true);
+  }
   themeSel.value = theme;
   const scaleIn = document.querySelector(".bossScale");
   const alphaIn = document.querySelector(".bossAlpha");

@@ -124,3 +124,50 @@ body.locked .casts { cursor: default; }
 .casts.t-minimo .cBar { height: 5px; border-radius: 3px; background: rgba(0, 0, 0, 0.5); }
 body:not(.locked) .casts:hover, body.hover:not(.locked) .casts { outline: 1px dashed rgba(255, 255, 255, 0.7); outline-offset: 2px; }
 body:not(.locked) .casts:hover::after, body.hover:not(.locked) .casts::after { content: "✥ arraste para mover"; position: absolute; top: -2px; right: 8px; font-size: 10px; color: rgba(255, 255, 255, 0.85); }
+
+/* The % and the kill time inside the HP bar: only the "Novo" look shows them. */
+.bIn { display: none; }
+
+/* ---- Visual "Novo": the same family as the new damage meter. A dark
+   compact box; the name, Normal/Hard and the clock on top; a tall red HP bar
+   with the % on its left and "mata em" on its right, gold notches where the
+   mechanics come; thin stagger (blue) and enrage (orange) lines; the aggro
+   and the next mechanic as two chips at the bottom. ---- */
+.panel.t-novo { display: block; width: 400px; padding: 8px 10px 8px; border-radius: 8px; background: rgba(16, 18, 24, calc(var(--o, 0.55) + 0.3)); border: 1px solid rgba(255, 255, 255, 0.08); box-shadow: 0 4px 16px rgba(0, 0, 0, 0.45); font: 12px/1.25 "Segoe UI", system-ui, sans-serif; text-shadow: 0 1px 2px #000; }
+.panel.t-novo .bLeft { display: none; }
+.panel.t-novo .bTop { align-items: center; }
+.panel.t-novo .bName { font-size: 14px; font-weight: 700; color: #fff; }
+.panel.t-novo .bDiff { font-size: 9.5px; padding: 1px 6px; border-radius: 3px; }
+.panel.t-novo .bDiff.normal { background: rgba(79, 179, 255, 0.2); color: #cfe9ff; }
+.panel.t-novo .bClock { font-size: 12px; font-weight: 600; color: rgba(233, 238, 246, 0.8); }
+.panel.t-novo .bLine { margin-top: 5px; }
+.panel.t-novo .lHp .bNum, .panel.t-novo .lStag .bNum { display: none; }
+.panel.t-novo .bHp { height: 26px; border-radius: 4px; background: rgba(255, 255, 255, 0.06); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.06); }
+.panel.t-novo .bHpFill { background: linear-gradient(180deg, #d84650 0%, #a52a35 60%, #7d1d28 100%); border-right: 2px solid #ff8a8a; box-sizing: border-box; }
+.panel.t-novo .bMark { width: 2px; background: rgba(255, 216, 120, 0.95); box-shadow: 0 0 3px rgba(0, 0, 0, 0.9); }
+.panel.t-novo .bIn { display: block; position: absolute; top: 50%; transform: translateY(-50%); z-index: 1; font-variant-numeric: tabular-nums; text-shadow: 0 1px 2px #000, 0 0 3px #000; }
+.panel.t-novo .bInPct { left: 9px; font-size: 17px; font-weight: 800; color: #fff; }
+.panel.t-novo .bInKill { right: 9px; font-size: 13px; font-weight: 700; color: #fff; }
+.panel.t-novo .bInKill small { font-size: 9.5px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; opacity: 0.8; }
+.panel.t-novo .lStag { margin-top: 3px; }
+.panel.t-novo .bStag { height: 3px; border-radius: 2px; background: rgba(79, 179, 255, 0.15); }
+.panel.t-novo .bStagFill { background: #4fb3ff; }
+.panel.t-novo .lRage { margin-top: 4px; }
+.panel.t-novo .bRage { height: 3px; border-radius: 2px; background: rgba(255, 154, 60, 0.15); }
+.panel.t-novo .lRage .bNum { min-width: 0; font-size: 11px; }
+.panel.t-novo .bBottom { margin-top: 6px; gap: 6px; }
+.panel.t-novo .bAggro { font-size: 12px; padding: 2px 8px 2px 4px; border-radius: 999px; background: color-mix(in srgb, var(--c, #7fe0ff) 18%, rgba(255, 255, 255, 0.04)); border: 1px solid color-mix(in srgb, var(--c, #7fe0ff) 40%, transparent); }
+.panel.t-novo .bAggro img { width: 16px; height: 16px; }
+.panel.t-novo .bAggro.none { background: none; border: 0; }
+.panel.t-novo .bNext { font-size: 11.5px; font-weight: 600; padding: 2px 8px; border-radius: 999px; background: rgba(255, 216, 77, 0.12); border: 1px solid rgba(255, 216, 77, 0.35); color: #ffe08a; }
+.panel.t-novo .bNext.soon { background: rgba(255, 90, 80, 0.2); border-color: rgba(255, 90, 80, 0.6); color: #ffb0a8; }
+
+/* The cast bar in the "Novo" look. */
+.casts.t-novo { background: rgba(16, 18, 24, 0.85); border: 1px solid rgba(255, 255, 255, 0.08); box-shadow: 0 4px 16px rgba(0, 0, 0, 0.45); border-radius: 8px; }
+.casts.t-novo .cBar { height: 6px; border-radius: 99px; background: rgba(255, 255, 255, 0.1); }
+.casts.t-novo .cFill { border-radius: 99px; }
+/* Marks as notches at the top and bottom edges, so they never cross the % or the kill time. */
+.panel.t-novo .bMark { background: none; box-shadow: none; width: 2px; }
+.panel.t-novo .bMark::before, .panel.t-novo .bMark::after { content: ""; position: absolute; left: 0; width: 2px; height: 6px; background: #ffd878; box-shadow: 0 0 2px #000; }
+.panel.t-novo .bMark::before { top: 0; }
+.panel.t-novo .bMark::after { bottom: 0; }

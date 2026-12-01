@@ -72,6 +72,9 @@
     const fill = el("div", "bHpFill");
     fill.style.width = `${Math.max(0, Math.min(100, pct ?? 0))}%`;
     red.append(fill);
+    // The "Novo" look draws the % and the kill time inside the bar (boss.css
+    // hides these two in the other looks).
+    red.append(el("span", "bIn bInPct", pctText(pct)));
     // The thresholds still to come, as ticks on the bar.
     for (const t of (live && live.marks) || []) {
       const m = el("div", "bMark");
@@ -79,6 +82,11 @@
       red.append(m);
     }
     const kill = on("kill") && live && live.dps > 0 && live.cur > 0 ? clock(live.cur / live.dps) : "";
+    if (kill) {
+      const k = el("span", "bIn bInKill");
+      k.append(el("small", "", "mata em "), document.createTextNode(kill));
+      red.append(k);
+    }
     line(red, kill, "lHp", "Vida do boss. À direita: mata em (pelo dano de agora)", "mata em");
     // Stagger: blue, filling up to the break.
     if (on("stagger") && b && b.stagger != null) {
