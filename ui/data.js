@@ -62,7 +62,7 @@ window.LUDRA_BR = {
         { skill: 1803350, title: "ONDA", sub: "Pulem a onda roxa." },
         { skill: 1803200, title: "ORBES", sub: "Azul: todos pegam antes de cair. Vermelha: só o tank, com bloqueio." },
         { skill: 1803360, title: "ORBES", sub: "Azul: todos pegam antes de cair. Vermelha: só o tank, com bloqueio." },
-        { skill: 1803185, title: "TORNADOS", sub: "Vão na diagonal do boss. Pode vir Bomberman junto." },
+        { skill: 1803185, title: "TORNADOS", sub: "Vão na diagonal do boss. Pode vir Bomberman junto.", subBefore: { skill: 1803240, n: 1, sub: "Vão na diagonal do boss." } },
         { skill: 1803240, title: "URUGUGU", sub: "Arena fecha. Todos atrás do boss; quem tem o olho fica perto e sai rápido. Peguem as 2 orbes." },
         // Comes right with the tornados: the bombs that blow up in a cross.
         { skill: 1803160, title: "BOMBERMAN", sub: "Bombas em cruz no chão. Saiam das linhas, fiquem na diagonal." },

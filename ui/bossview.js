@@ -71,13 +71,24 @@
     const red = el("div", "bHp");
     const fill = el("div", "bHpFill");
     fill.style.width = `${Math.max(0, Math.min(100, pct ?? 0))}%`;
-    red.append(fill);
+    // The "Novo" look: a lighter trail behind the red that shows the damage
+    // of the last second or so (where the HP was ~1,2 s ago).
+    const hist = (box.__hpHist ||= []);
+    if (pct != null) {
+      if (hist.length && pct > hist[hist.length - 1].p + 5) hist.length = 0; // a new pull
+      hist.push({ t: now, p: pct });
+      while (hist.length > 1 && now - hist[1].t >= 1200) hist.shift();
+    }
+    const ghost = el("div", "bHpGhost");
+    ghost.style.width = `${Math.max(0, Math.min(100, hist.length ? hist[0].p : pct ?? 0))}%`;
+    red.append(ghost, fill);
     // The "Novo" look draws the % and the kill time inside the bar (boss.css
     // hides these two in the other looks).
     red.append(el("span", "bIn bInPct", pctText(pct)));
     // The thresholds still to come, as ticks on the bar.
+    const nextPct = live && live.next ? live.next.pct : null;
     for (const t of (live && live.marks) || []) {
-      const m = el("div", "bMark");
+      const m = el("div", `bMark${t === nextPct ? " next" : ""}`);
       m.style.left = `${t}%`;
       red.append(m);
     }

@@ -407,6 +407,9 @@
       // counted from the skill that starts it, or from a long pause.
       for (const x of bosses[key].casts) if (x.resetBy === skill) boss.seen[`step:${x.skill}`] = 0;
       let text = c.title, sub = c.sub;
+      // A different line until another skill was seen n times (the Bomberman
+      // only comes with the Tornados after the first Urugugu).
+      if (c.subBefore && (boss.seen[c.subBefore.skill] || 0) < c.subBefore.n) sub = c.subBefore.sub;
       if (c.steps && c.steps.length) {
         const sk = `step:${skill}`, lastStep = boss.seen[`stepAt:${skill}`] || 0;
         if (at - lastStep > 20000) boss.seen[sk] = 0;

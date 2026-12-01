@@ -45,7 +45,10 @@ const TAGS = { pre: "EM BREVE", hp: "VIDA DO BOSS", me: "EM VOCÊ", dead: "VOCÊ
 let lastKey = "";
 function render() {
   const now = Date.now();
-  const calls = items.filter((x) => x.until > now);
+  // "Em breve" on top, then what the boss is doing now under it: read from
+  // top to bottom, what comes next, then what is happening.
+  const rank = (x) => (x.kind === "pre" && !x.death ? 0 : 1);
+  const calls = items.filter((x) => x.until > now).map((x, i) => [x, i]).sort((a, b) => rank(a[0]) - rank(b[0]) || a[1] - b[1]).map((p) => p[0]);
   const preview = !calls.length && !live && !locked && window.arrange && arrange.on;
   const key = JSON.stringify([calls.map((x) => [x.kind, x.text, x.sub, !!x.end, x.lines || null]), live ? [live.name, live.next?.title] : null, preview]);
   if (key !== lastKey) {
