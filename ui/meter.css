@@ -59,3 +59,59 @@ body.locked .meter .mFoot::before { content: "🔒 "; }
 /* "Últimos 10 s" off (Medidor > O que mostrar): the row without that column. */
 .meter.noNow .mRow:not(.mParty) { grid-template-columns: 26px 1fr 52px 48px; }
 .meter.noNow .mNow { display: none; }
+
+/* ---- The new look ("Visual do medidor: Novo"), inspired by the meters
+   players know (QuestLog): a dark compact box, the group's DPS big in blue,
+   the boss's HP bar under it, one solid bar per player in the class colour,
+   the share of the boss's HP and the total on the right. Our own CSS. ---- */
+.meter.ql { width: 330px; padding: 6px 6px 5px; border-radius: 8px; background: rgba(16, 18, 24, var(--o, 0.86)); border: 1px solid rgba(255, 255, 255, 0.07); font: 12px/1.25 "Segoe UI", system-ui, sans-serif; }
+.ql .qHead { padding: 2px 3px 6px; }
+.ql .qTop { display: flex; gap: 8px; align-items: baseline; font-size: 11px; font-weight: 700; letter-spacing: 0.07em; color: rgba(233, 238, 246, 0.55); }
+.ql .qTime { color: #fff; letter-spacing: 0; font-variant-numeric: tabular-nums; }
+.ql .qTotal { margin-top: 1px; }
+.ql .qTotal b { font-size: 21px; font-weight: 700; color: #4fb3ff; font-variant-numeric: tabular-nums; }
+.ql .qTotal span { font-size: 11px; font-weight: 600; color: rgba(233, 238, 246, 0.7); }
+.ql .qBoss { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 6px; height: 22px; margin-top: 5px; padding: 0 7px; border-radius: 4px; overflow: hidden; background: rgba(255, 255, 255, 0.06); font-weight: 600; }
+.ql .qBoss::before { content: ""; position: absolute; inset: 0 auto 0 0; width: var(--hp, 100%); background: linear-gradient(90deg, rgba(150, 40, 52, 0.95), rgba(118, 32, 44, 0.9)); border-right: 2px solid #ff7a7a; transition: width 0.4s linear; }
+.ql .qBoss.noHp::before { background: rgba(90, 96, 112, 0.6); border-right: 0; }
+.ql .qBoss > * { position: relative; z-index: 1; text-shadow: 0 1px 2px #000; }
+.ql .qBossName { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.ql .qBossRight { display: flex; gap: 8px; align-items: baseline; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.ql .qKill { font-size: 11px; color: rgba(255, 255, 255, 0.8); font-weight: 500; }
+.ql .qBossRight b { font-size: 13px; color: #fff; }
+.ql .qStagger { height: 3px; margin-top: 3px; border-radius: 2px; background: rgba(79, 179, 255, 0.15); overflow: hidden; }
+.ql .qStagger::before { content: ""; display: block; height: 100%; width: var(--s, 0%); background: #4fb3ff; transition: width 0.4s linear; }
+.ql .qRow { position: relative; display: grid; grid-template-columns: 20px minmax(0, 1fr) 46px 38px 44px; gap: 5px; align-items: center; height: 24px; padding: 0 6px 0 4px; margin-top: 2px; border-radius: 3px; overflow: hidden; background: color-mix(in srgb, var(--c) 10%, rgba(20, 22, 28, 0.9)); font-variant-numeric: tabular-nums; }
+.ql .qRow::before { content: ""; position: absolute; inset: 0 auto 0 0; width: var(--w); background: color-mix(in srgb, var(--c) 52%, #111); border-right: 2px solid color-mix(in srgb, var(--c) 85%, #fff); z-index: 0; transition: width 0.4s linear; }
+.ql .qRow > * { position: relative; z-index: 1; }
+.ql .qRow.qIdle { grid-template-columns: 20px minmax(0, 1fr) auto 44px; }
+.ql .qRow.qIdle::before { background: color-mix(in srgb, var(--c) 34%, #111); border-right: 0; }
+.ql .qRow[data-id] { cursor: pointer; }
+.ql .mIcon { width: 18px; height: 18px; font-size: 11px; }
+.ql .mIcon img { width: 18px; height: 18px; }
+.ql .qName { display: flex; gap: 5px; align-items: baseline; min-width: 0; }
+.ql .qName .n { flex: 0 1 auto; min-width: 48px; font-weight: 700; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-shadow: 0 1px 2px #000; }
+.ql .qMe { color: #fff; font-weight: 700; margin-right: -2px; }
+.ql .qCp { flex: 0 3 auto; min-width: 0; overflow: hidden; white-space: nowrap; font-size: 9.5px; color: rgba(233, 238, 246, 0.6); text-shadow: 0 1px 2px #000; }
+.ql .qCp::before { content: "⛨ "; opacity: 0.8; }
+.ql .qIdle .qCp::before { content: ""; }
+.ql .qDead { flex: none; font-size: 10px; font-weight: 700; color: #ff6b6b; text-shadow: 0 1px 2px #000; }
+.ql .qDps { text-align: right; font-weight: 700; color: #fff; text-shadow: 0 1px 2px #000; }
+.ql .qNow { text-align: right; color: rgba(233, 238, 246, 0.7); font-size: 11px; }
+.ql .qNow.up { color: #5ee08a; }
+.ql .qPct { text-align: right; color: rgba(233, 238, 246, 0.8); font-size: 11px; }
+.ql .qSum { text-align: right; color: rgba(233, 238, 246, 0.9); text-shadow: 0 1px 2px #000; }
+.ql .qGs { text-align: right; font-size: 11px; color: rgba(233, 238, 246, 0.75); }
+.ql .qRow.me { box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.28); }
+.meter.ql.noNow .qRow:not(.qIdle) { grid-template-columns: 20px minmax(0, 1fr) 46px 40px 44px; }
+.meter.ql:not(.noNow) .qRow:not(.qIdle) { grid-template-columns: 20px minmax(0, 1fr) 44px 40px 36px 44px; }
+.meter.ql.noNow .qNow { display: none; }
+.ql .qFoot { margin-top: 5px; padding: 4px 3px 0; font-size: 11px; }
+.ql .qPing { display: inline-flex; align-items: center; gap: 5px; font-weight: 600; }
+.ql .qBars { display: inline-flex; align-items: flex-end; gap: 1.5px; height: 10px; }
+.ql .qBars i { display: block; width: 3px; background: rgba(255, 255, 255, 0.18); border-radius: 1px; }
+.ql .qBars i:nth-child(1) { height: 3px; } .ql .qBars i:nth-child(2) { height: 5px; } .ql .qBars i:nth-child(3) { height: 7.5px; } .ql .qBars i:nth-child(4) { height: 10px; }
+.ql .qPing.good .qBars i.on { background: #5ee08a; }
+.ql .qPing.mid .qBars i.on { background: #f0c24a; }
+.ql .qPing.bad .qBars i.on { background: #ff6a6a; }
+.meter.ql.mainMeter { width: 100%; max-width: 420px; }

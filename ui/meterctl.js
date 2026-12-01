@@ -37,7 +37,7 @@
   alphaIn.value = String(alpha);
   // "O que mostrar" (each with its saved key and default): how many players,
   // the 10 s column, the CP by the name, the ping, and what it does out of a fight.
-  const SHOW = { max: ["meterRows", "12", ".meterRows"], now: ["meterNow", true, ".meterNow"], cp: ["meterCp", true, ".meterCp"], ping: ["meterPing", true, ".meterPing"], idle: ["meterIdle", "fade", ".meterIdle"] };
+  const SHOW = { style: ["meterStyle", "novo", ".meterStyle"], boss: ["meterBoss", true, ".meterBoss"], pct: ["meterPct", "boss", ".meterPct"], max: ["meterRows", "12", ".meterRows"], now: ["meterNow", false, ".meterNow"], cp: ["meterCp", true, ".meterCp"], ping: ["meterPing", true, ".meterPing"], idle: ["meterIdle", "fade", ".meterIdle"] };
   const show = {};
   for (const [k, [key, def, sel]] of Object.entries(SHOW)) {
     show[k] = get(key, def);
@@ -49,9 +49,13 @@
       show[k] = e.type === "checkbox" ? e.checked : e.value;
       set(key, show[k]);
       look();
+      redrawTab();
     });
   }
-  const showOut = () => ({ max: Number(show.max) || 12, now: !!show.now, cp: !!show.cp, ping: !!show.ping, idle: show.idle });
+  const showOut = () => ({ style: show.style, boss: !!show.boss, pct: show.pct, max: Number(show.max) || 12, now: !!show.now, cp: !!show.cp, ping: !!show.ping, idle: show.idle });
+  // The table in the settings window: the same look and columns as over the game.
+  const tabOpts = () => ({ ...showOut(), max: 12, empty: "Nenhuma luta ainda. Bata no boss e os números aparecem aqui.", scope: "app" });
+  const redrawTab = () => renderMeter(tab, tab.__demo || view, tabOpts());
   const look = () => T && T.event.emitTo("meter", "meter-look", { opacity: opacity / 100, scale: scale / 100, alpha: alpha / 100, show: showOut() });
   scaleIn.addEventListener("input", () => {
     scale = Number(scaleIn.value);
@@ -82,7 +86,7 @@
   T && T.event.listen("meter", (e) => {
     view = e.payload;
     if (tab.__demo) return; // "Testar" is showing its made-up meter
-    renderMeter(tab, view, { empty: "Nenhuma luta ainda. Bata no boss e os números aparecem aqui.", scope: "app" });
+    renderMeter(tab, view, tabOpts());
   });
   // "Detalhe do jogador": a click on a row opens its panel.
   const rowOf = (id) => ((view && view.rows) || []).concat((tab.__demo && tab.__demo.rows) || []).find((r) => r.id === id);
@@ -99,9 +103,9 @@
     document.querySelector('.tab[data-tab="dano"]')?.click();
     window.meterDetail?.open(id, rowOf(id) || (e.payload && e.payload.row));
   });
-  renderMeter(tab, null, { empty: "Nenhuma luta ainda. Bata no boss e os números aparecem aqui.", scope: "app" });
+  renderMeter(tab, null, tabOpts());
   // "Esconder nomes" turned on or off: the table here again (the made-up one while it shows).
-  window.LudraNames?.onChange(() => renderMeter(tab, tab.__demo || view, { empty: "Nenhuma luta ainda. Bata no boss e os números aparecem aqui.", scope: "app" }));
+  window.LudraNames?.onChange(() => renderMeter(tab, tab.__demo || view, tabOpts()));
   const DEMO_RECAP = {
     seq: "demo", id: 1, name: "Dark", class: "assassin", me: true, at_ms: 0, killer: "Ludra", skill: "Raio em linha", skill_id: 1803290,
     damage: 85000, window_ms: 2100, taken: 152000,
@@ -114,14 +118,14 @@
   // "Testar" shows a made-up meter too.
   document.querySelector(".test").addEventListener("click", () => {
     // demo: numbered on its own by names.js (its players are made up).
-    const fake = { demo: true, target: "Ludra da Eternidade (teste)", target_id: 1, time_ms: 169000, dps: 165100, rows: [
+    const fake = { demo: true, target: "Ludra da Eternidade (teste)", target_id: 1, target_boss: true, target_pct: 85.6, target_hp: 166e6, ping: 21, boss: { stagger: 35 }, time_ms: 169000, dps: 165100, rows: [
       { id: 1, name: "Dark", class: "assassin", dps: 81100, now: 48500, total: 13.7e6, share: 49, deaths: 1, cp: 193600, me: true },
       { id: 2, name: "IndioBala", class: "chanter", dps: 40000, now: 77900, total: 6.8e6, share: 24, deaths: 0, cp: 196700, me: false },
       { id: 3, name: "JSHOW", class: "assassin", dps: 20600, now: 10800, total: 3.5e6, share: 12, deaths: 0, cp: 133800, me: false },
       { id: 4, name: "Millennium", class: "chanter", dps: 15500, now: 11600, total: 2.6e6, share: 9, deaths: 3, cp: 142300, me: false },
       { id: 5, name: "RickSanchez", class: "cleric", dps: 7900, now: 16400, total: 1.3e6, share: 5, deaths: 0, cp: 131800, me: false },
     ], recaps: [DEMO_RECAP] };
-    renderMeter(tab, fake, { scope: "app" });
+    renderMeter(tab, fake, { ...tabOpts(), empty: undefined });
     tab.__demo = fake;
     window.meterDetailDemo = fake;
     // The made-up meter stays a while here, so its players can be clicked.
@@ -129,7 +133,7 @@
     tab.__demoEnd = setTimeout(() => {
       tab.__demo = null;
       window.meterDetailDemo = false;
-      renderMeter(tab, view, { empty: "Nenhuma luta ainda. Bata no boss e os números aparecem aqui.", scope: "app" });
+      renderMeter(tab, view, tabOpts());
     }, 30000);
     // "O que te matou": the card you get when you die, a moment later.
     setTimeout(() => window.ludraNewRecap?.(DEMO_RECAP), 2500);
