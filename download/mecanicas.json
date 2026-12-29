@@ -1,5 +1,5 @@
 {
- "version": "2026-11-24 22:09",
+ "version": "2026-12-29 21:25",
  "bosses": {
   "reator": {
    "name": "Reator de Fusão Central",
@@ -108,7 +108,12 @@
     {
      "skill": 1803185,
      "title": "TORNADOS",
-     "sub": "Vão na diagonal do boss. Pode vir Bomberman junto."
+     "sub": "Vão na diagonal do boss. Pode vir Bomberman junto.",
+     "subBefore": {
+      "skill": 1803240,
+      "n": 1,
+      "sub": "Vão na diagonal do boss."
+     }
     },
     {
      "skill": 1803240,
@@ -298,5 +303,19 @@
    ]
   }
  },
- "minBossHp": 5000000
+ "minBossHp": 5000000,
+ "bingo": {
+  "skills": [
+   1803010,
+   1803040
+  ],
+  "secs": 45,
+  "roundGapMs": 1500,
+  "boom": [],
+  "safe": {
+   "npc": [],
+   "effect": []
+  },
+  "board": null
+ }
 }
