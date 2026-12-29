@@ -20,6 +20,8 @@
       for (const f of ["skills", "buffs", "hp", "casts"]) if (!Array.isArray(own[f])) own[f] = [];
     }
     if (Number(m.minBossHp) > 0) DATA.minBossHp = Number(m.minBossHp);
+    // The Bingo radar's numbers (the explosions, the safe tile, the board).
+    if (isObj(m.bingo)) Object.assign((DATA.bingo ||= {}), m.bingo);
     DATA.remoteVersion = m.version || null;
     return true;
   }

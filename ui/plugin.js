@@ -714,7 +714,9 @@ const allLines = (from) => {
     return { mech: m ? String(m.what.title || "").replace(/!/g, "") : "", group };
   };
   const dead = recapLog.filter((x) => x.at > from).map((x) => [x.at, R.logLine(x.r, x.at, ctxOf(x))]);
-  return [...mech, ...dead].sort((a, b) => a[0] - b[0]).map((x) => x[1]);
+  // The Bingo radar's lines (radarctl.js): positions, explosions, effects.
+  const radar = window.radarLogLines?.(from) || [];
+  return [...mech, ...dead, ...radar].sort((a, b) => a[0] - b[0]).map((x) => x[1]);
 };
 window.ludraLogLines = (from) => allLines(from);
 let sentUpTo = Number(localStorage.getItem("ludra:sentUpTo")) || 0;
@@ -729,7 +731,7 @@ async function sendLog(auto) {
   $(".learnNote").textContent = "Enviando…";
   try {
     await window.__TAURI__.core.invoke("send_log", { text: lines.join("\n"), note: `${lines.length} linhas${auto ? " (automático)" : ""}` });
-    sentUpTo = Math.max(...engine.getLog().map((e) => e.at), ...recapLog.map((x) => x.at), sentUpTo);
+    sentUpTo = Math.max(...engine.getLog().map((e) => e.at), ...recapLog.map((x) => x.at), ...(window.radarLogLines?.(sentUpTo) || []).map((x) => x[0]), sentUpTo);
     try {
       localStorage.setItem("ludra:sentUpTo", String(sentUpTo));
     } catch {}

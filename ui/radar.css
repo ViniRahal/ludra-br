@@ -1,0 +1,30 @@
+/* The Bingo radar over the game: the board 6 x 6, dark and see-through like
+   the boss panel's "Novo" look. */
+html, body { margin: 0; background: transparent; overflow: hidden; user-select: none; }
+.radar { display: block; width: 280px; padding: 8px 10px 9px; border-radius: 8px; background: rgba(16, 18, 24, 0.86); border: 1px solid rgba(255, 255, 255, 0.08); box-shadow: 0 4px 16px rgba(0, 0, 0, 0.45); font: 12px/1.25 "Segoe UI", system-ui, sans-serif; color: #e9eef6; text-shadow: 0 1px 2px #000; box-sizing: border-box; }
+.radar.gone { display: none; }
+.rHead { display: flex; justify-content: space-between; align-items: baseline; }
+.rHead b { font-size: 15px; font-weight: 800; color: #fff; letter-spacing: 0.03em; }
+.rHead span { font-size: 11.5px; color: rgba(233, 238, 246, 0.75); font-variant-numeric: tabular-nums; }
+.rRole { margin: 2px 0 6px; font-size: 11.5px; color: rgba(233, 238, 246, 0.85); }
+.rRole b { color: #ffd84d; }
+.rRole.muted { color: rgba(233, 238, 246, 0.55); }
+.rGrid { position: relative; display: grid; grid-template-columns: 14px repeat(6, 1fr); grid-template-rows: 14px repeat(6, 1fr); gap: 3px; aspect-ratio: 1 / 1; width: 100%; }
+.rLab { display: flex; align-items: center; justify-content: center; font-size: 10px; font-weight: 700; color: rgba(233, 238, 246, 0.55); }
+.rCell { position: relative; border-radius: 3px; background: rgba(255, 255, 255, 0.06); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.06); display: flex; align-items: center; justify-content: center; }
+.rCell i { font-style: normal; font-size: 11px; font-weight: 800; color: rgba(255, 216, 77, 0.95); }
+.rCell.route { box-shadow: inset 0 0 0 2px rgba(255, 216, 77, 0.7); }
+.rCell.burn { background: rgba(216, 70, 80, 0.55); }
+.rCell.burn i { color: rgba(255, 235, 200, 0.9); }
+.rCell.next { background: rgba(255, 216, 77, 0.35); box-shadow: inset 0 0 0 2px #ffd84d, 0 0 8px rgba(255, 216, 77, 0.6); animation: rPulse 0.9s ease-in-out infinite alternate; }
+.rCell.next i { color: #fff; }
+.rCell.safe { background: rgba(79, 179, 255, 0.85); box-shadow: inset 0 0 0 2px #cfe9ff, 0 0 12px rgba(79, 179, 255, 0.9); animation: none; }
+@keyframes rPulse { from { filter: brightness(0.85); } to { filter: brightness(1.25); } }
+.rDots { position: absolute; left: calc(14px + 3px); top: calc(14px + 3px); right: 0; bottom: 0; pointer-events: none; }
+.rDot { position: absolute; width: 12px; height: 12px; margin: -6px 0 0 -6px; border-radius: 50%; background: #e9eef6; border: 1px solid rgba(0, 0, 0, 0.7); font-size: 8px; line-height: 12px; text-align: center; font-weight: 800; color: #10131a; text-shadow: none; }
+.rDot.me { width: 14px; height: 14px; margin: -7px 0 0 -7px; background: #ffd84d; box-shadow: 0 0 6px rgba(255, 216, 77, 0.9); }
+.rGo { margin-top: 7px; text-align: center; font-size: 19px; font-weight: 900; color: #ffd84d; letter-spacing: 0.04em; }
+.rGo.safe { color: #7cc8ff; }
+.rGo.idle { font-size: 13px; font-weight: 700; color: rgba(233, 238, 246, 0.7); }
+.rNote { margin-top: 3px; text-align: center; font-size: 9.5px; color: rgba(233, 238, 246, 0.45); }
+body:not(.locked) .radar { cursor: move; }

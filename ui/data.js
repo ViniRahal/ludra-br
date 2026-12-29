@@ -133,4 +133,19 @@ window.LUDRA_BR = {
   },
   // Below this HP no monster is taken for a boss until one of the skills above says so.
   minBossHp: 5000000,
+  // The Bingo radar (radarlogic.js): the casts that start a Bingo, how long it
+  // lasts on the radar, and what the records of the first runs will tell:
+  // the explosions' skill ids (`boom`; empty: any aimed Ludra cast in the
+  // Bingo), what shows the safe tile (`safe`: a spawned object's code or an
+  // effect's id) and where the board sits in the game (`board`: its middle,
+  // a tile's size, turned by `rot`). Until then the radar places the board
+  // from where the players stand.
+  bingo: {
+    skills: [1803010, 1803040],
+    secs: 45,
+    roundGapMs: 1500,
+    boom: [],
+    safe: { npc: [], effect: [] },
+    board: null,
+  },
 };

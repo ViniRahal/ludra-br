@@ -200,6 +200,16 @@
           <div class="inline"><button type="button" class="btn castTest">Ver exemplo</button></div>
           <p class="note">Mostra o nome da mecânica e o tempo até ela sair. Vermelho: é em você. Usa o mesmo visual do painel do boss. Por enquanto só nos bosses do Ludra.</p>
         </div>
+        <div class="card ovlCard" data-ovl="radar">
+          <div class="cardHead">Radar do Bingo (Ludra) <span class="badge">novo</span></div>
+          <label class="switch"><span>Mostrar no Bingo</span><input type="checkbox" class="radarOn" /></label>
+          <label class="switch"><span>Meu marcador (cata-vento)</span><select class="radarMarker"><option value="0">Não uso marcador</option><option value="1">1 · DPS PT1 (A1)</option><option value="2">2 · Tank PT1 (B1)</option><option value="3">3 · DPS PT1 (A5)</option><option value="4">4 · DPS PT1 (A6)</option><option value="5">5 · Cleric PT1 (C3)</option><option value="6">6 · DPS PT2 (F1)</option><option value="7">7 · DPS PT2 (F2)</option><option value="8">8 · Tank PT2 (E6)</option><option value="9">9 · DPS PT2 (F6)</option><option value="10">10 · Cleric PT2 (D3)</option></select></label>
+          <label class="switch"><span>Falar para onde ir a cada explosão</span><input type="checkbox" class="radarSay" /></label>
+          <label class="row"><span>Tamanho</span><input type="range" class="radarScale" min="60" max="180" step="10" /></label>
+          <label class="row"><span>Opacidade</span><input type="range" class="radarAlpha" min="20" max="100" step="5" /></label>
+          <div class="inline"><button type="button" class="btn radarTest">Ver exemplo</button></div>
+          <p class="note">No Bingo aparece o tabuleiro (A–F, 1–6) com a sua rota do cata-vento, os quadrados que já explodiram (vermelho), onde cada um está e o quadrado azul quando o jogo mostrar. Ainda em teste: depois da primeira run com ele ligado, o registro mostra onde fica o tabuleiro e qual efeito marca o azul, e o radar fica certinho sem precisar atualizar o app.</p>
+        </div>
         <div class="card ovlCtl">
           <div class="cardHead">Controles</div>
           <label class="switch" hidden><span>Travar no lugar</span><input type="checkbox" class="lock" /></label>
@@ -369,6 +379,8 @@
     <script src="meterctl.js"></script>
     <script src="bossctl.js"></script>
     <script src="castctl.js"></script>
+    <script src="radarlogic.js"></script>
+    <script src="radarctl.js"></script>
     <script src="partyview.js"></script>
     <script src="partyctl.js"></script>
     <script src="chars.js"></script>

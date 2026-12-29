@@ -4,14 +4,14 @@
   const T = window.__TAURI__;
   const screen = document.querySelector(".screen");
   if (!screen) return;
-  const NAMES = { overlay: "Avisos de mecânica", boss: "Vida do boss", meter: "Medidor de dano", party: "Quadro da party", cast: "Barra de cast do boss" };
+  const NAMES = { overlay: "Avisos de mecânica", boss: "Vida do boss", meter: "Medidor de dano", party: "Quadro da party", cast: "Barra de cast do boss", radar: "Radar do Bingo" };
   // The name on the box itself: short, so that two boxes side by side do not
   // cover each other's names.
-  const TAGS = { overlay: "Avisos", boss: "Vida do boss", meter: "Medidor de dano", party: "Party", cast: "Cast do boss" };
+  const TAGS = { overlay: "Avisos", boss: "Vida do boss", meter: "Medidor de dano", party: "Party", cast: "Cast do boss", radar: "Radar" };
   // What each box is, in a few words: on the list under the screen and when
   // the mouse is over the box.
-  const DESC = { overlay: "O aviso grande do que fazer (ONDA, BINGO, ZIKEL...)", boss: "Vida do boss, quem está com o aggro, stagger e enrage", cast: "A habilidade que o boss está soltando e quanto falta", meter: "O dano de cada um da party", party: "A vida de cada um da party e os debuffs" };
-  const ORDER = ["overlay", "boss", "cast", "meter", "party"];
+  const DESC = { overlay: "O aviso grande do que fazer (ONDA, BINGO, ZIKEL...)", boss: "Vida do boss, quem está com o aggro, stagger e enrage", cast: "A habilidade que o boss está soltando e quanto falta", meter: "O dano de cada um da party", party: "A vida de cada um da party e os debuffs", radar: "O tabuleiro do Bingo: sua rota, explosões e o azul" };
+  const ORDER = ["overlay", "boss", "cast", "meter", "party", "radar"];
   const num = (label) => (ORDER.indexOf(label) + 1 || ORDER.length + 1);
   const legend = document.querySelector(".oLegend");
   // Only the options of the box clicked show (on the screen or on the list);
@@ -33,7 +33,7 @@
     els[label]?.classList.toggle("lit", on);
     legendRows[label]?.classList.toggle("lit", on);
   };
-  const COLORS = { overlay: "#ffd84d", boss: "#ff6b62", meter: "#4ea3f5", party: "#5fdc6a", cast: "#c08bff" };
+  const COLORS = { overlay: "#ffd84d", boss: "#ff6b62", meter: "#4ea3f5", party: "#5fdc6a", cast: "#c08bff", radar: "#3fd0c9" };
   let layout = null, drag = null, els = {};
   const MIN_FS = 8, MAX_FS = 13;
   // The name's width at 12 px (measured once per box).
@@ -232,7 +232,7 @@
   // "Tamanhos e opacidade padrão": each slider of the boxes back to the value
   // it comes with (the same defaults as in plugin.js and the *ctl.js files);
   // the "input" event lets each box take it, as a drag of the slider would.
-  const LOOK_DEFAULTS = { ".size": 60, ".bgOpacity": 80, ".bossScale": 100, ".bossAlpha": 100, ".meterScale": 100, ".meterAlpha": 100, ".meterOpacity": 85, ".partyScale": 100, ".partyAlpha": 100, ".partyOpacity": 80, ".castScale": 100, ".castAlpha": 100 };
+  const LOOK_DEFAULTS = { ".size": 60, ".bgOpacity": 80, ".bossScale": 100, ".bossAlpha": 100, ".meterScale": 100, ".meterAlpha": 100, ".meterOpacity": 85, ".partyScale": 100, ".partyAlpha": 100, ".partyOpacity": 80, ".castScale": 100, ".castAlpha": 100, ".radarScale": 100, ".radarAlpha": 100 };
   document.querySelector(".lookResetAll")?.addEventListener("click", () => {
     for (const [sel, v] of Object.entries(LOOK_DEFAULTS)) {
       const i = document.querySelector(sel);

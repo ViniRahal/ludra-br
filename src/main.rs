@@ -309,7 +309,7 @@ struct Area {
 /// The windows drawn over the game: the big text, the damage meter, the boss
 /// panel, the party's frames and the boss cast bar (a window of its own, so it
 /// can sit anywhere, apart from the boss panel).
-const OVER_GAME: [&str; 5] = ["overlay", "meter", "boss", "party", "cast"];
+const OVER_GAME: [&str; 6] = ["overlay", "meter", "boss", "party", "cast", "radar"];
 
 fn place_file(app: &tauri::AppHandle, label: &str) -> Option<std::path::PathBuf> {
     let name = if label == "overlay" { "posicao.json".to_string() } else { format!("posicao-{label}.json") };
@@ -335,7 +335,7 @@ fn overlay_layout(app: tauri::AppHandle, state: tauri::State<'_, Arc<App>>) -> s
         let Some(w) = app.get_webview_window(label) else { continue };
         let Ok(p) = w.outer_position() else { continue };
         let s = w.scale_factor().unwrap_or(1.0);
-        let fallback = match label { "overlay" => (420.0, 110.0), "boss" => (440.0, 130.0), "party" => (260.0, 300.0), "cast" => (360.0, 60.0), _ => (390.0, 180.0) };
+        let fallback = match label { "overlay" => (420.0, 110.0), "boss" => (440.0, 130.0), "party" => (260.0, 300.0), "cast" => (360.0, 60.0), "radar" => (300.0, 340.0), _ => (390.0, 180.0) };
         let (mut x0, mut y0, mut x1, mut y1) = (f64::MAX, f64::MAX, f64::MIN, f64::MIN);
         for a in areas.get(label).map(|v| v.as_slice()).unwrap_or(&[]) {
             if a.width <= 2.0 || a.height <= 2.0 {
@@ -467,6 +467,12 @@ fn post_log(text: &str, note: &str) -> Result<(), String> {
 #[tauri::command]
 fn status(state: tauri::State<'_, Arc<App>>) -> Status {
     state.status.lock().clone()
+}
+
+/// The Bingo radar watching (positions, small spawns, every effect) or not.
+#[tauri::command]
+fn radar_watch(on: bool) {
+    ludra_core::parser::WATCH.store(on, std::sync::atomic::Ordering::Relaxed);
 }
 
 /// Shows a window over the game ("overlay", "meter", "boss", "party" or "cast") at this size (CSS pixels).
@@ -1035,6 +1041,7 @@ fn start_capture(app: tauri::AppHandle, state: Arc<App>) {
             let mut last_view = ludra_core::meter::View::default();
             let mut last_tick = 0i64;
             let mut last_view_at = 0i64;
+            let mut pos_sent: std::collections::HashMap<i64, i64> = std::collections::HashMap::new();
             loop {
                 let seg = match rx.recv_timeout(Duration::from_millis(250)) {
                     Ok(s) => Some(s),
@@ -1058,6 +1065,21 @@ fn start_capture(app: tauri::AppHandle, state: Arc<App>) {
                         }
                     }
                     events.retain(|e| !matches!(e, ludra_core::parser::Event::Hit { .. }));
+                    // The Bingo radar's positions: each entity at most ~4 times a second.
+                    events.retain(|e| match e {
+                        ludra_core::parser::Event::Pos { entity, .. } => {
+                            let last = pos_sent.get(entity).copied().unwrap_or(0);
+                            if seg.at_ms - last < 240 {
+                                return false;
+                            }
+                            pos_sent.insert(*entity, seg.at_ms);
+                            true
+                        }
+                        _ => true,
+                    });
+                    if pos_sent.len() > 2000 {
+                        pos_sent.clear();
+                    }
                     if !events.is_empty() {
                         let at = seg.at_ms;
                         let batch: Vec<serde_json::Value> = events
@@ -1073,6 +1095,18 @@ fn start_capture(app: tauri::AppHandle, state: Arc<App>) {
                                     v["target_me"] = me.into();
                                     v["target_npc"] = meter.aim_is_npc(*target).into();
                                     v["skill_name"] = meter.skill_name(*skill).into();
+                                }
+                                // The Bingo radar: who each position, spawn or effect is
+                                // (a party member's name, or a monster's code).
+                                let who = match &e {
+                                    ludra_core::parser::Event::Pos { entity, .. } | ludra_core::parser::Event::Effect { entity, .. } | ludra_core::parser::Event::Npc { entity, .. } => Some(*entity),
+                                    _ => None,
+                                };
+                                if let (Some(id), Some(meter)) = (who, flows.meter.as_ref()) {
+                                    let (name, me) = meter.aim_of(id);
+                                    v["name"] = name.into();
+                                    v["me"] = me.into();
+                                    v["npc"] = meter.aim_is_npc(id).into();
                                 }
                                 v
                             })
@@ -1137,7 +1171,7 @@ fn main() {
     let state = Arc::new(App { status: Mutex::new(Status { capture: "starting".into(), ..Default::default() }), locked: Mutex::new(false), areas: Mutex::new(HashMap::new()), focused: Mutex::new(HashSet::new()), hotkey: Mutex::new(String::new()), keys: Mutex::new(Keys::default()), wanted: Mutex::new(HashSet::new()), hidden: Mutex::new(None), detail_tx: Mutex::new(None), hist: Mutex::new(HistOpts::default()) });
     tauri::Builder::default()
         .manage(state.clone())
-        .invoke_handler(tauri::generate_handler![status, overlay_show, overlay_hide, overlay_lock, overlay_locked, overlay_drag, overlay_areas, show_main, open_npcap, arranging, update_now, update_download, update_restart, hotkey_label, hotkeys_get, hotkeys_set, hotkeys_pause, overlays_toggle, overlay_layout, overlay_move, overlay_reset_positions, send_log, meter_detail, history_list, history_get, history_delete, history_bests, history_options, history_marks, record_toggle, rec_start, rec_stop, record_last, record_game_front, record_finish, record_default_dir, record_pick_folder, record_open_folder])
+        .invoke_handler(tauri::generate_handler![status, overlay_show, overlay_hide, overlay_lock, overlay_locked, overlay_drag, overlay_areas, show_main, open_npcap, arranging, update_now, update_download, update_restart, hotkey_label, hotkeys_get, hotkeys_set, hotkeys_pause, overlays_toggle, overlay_layout, overlay_move, overlay_reset_positions, send_log, meter_detail, history_list, history_get, history_delete, history_bests, history_options, history_marks, record_toggle, rec_start, rec_stop, record_last, record_game_front, record_finish, record_default_dir, record_pick_folder, record_open_folder, radar_watch])
         .setup(move |app| {
             let handle = app.handle().clone();
             for label in OVER_GAME {

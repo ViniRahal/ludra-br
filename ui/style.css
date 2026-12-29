@@ -410,3 +410,4 @@ details.more .switch span { min-width: 0; }
 .dCols { font-size: 11px; letter-spacing: 0.04em; color: var(--dim); padding-top: 0; padding-bottom: 2px; }
 .dSk { font-weight: 600; }
 @media (max-width: 560px) { .dStats { grid-template-columns: repeat(2, 1fr); } .dSkills .dRow { grid-template-columns: minmax(0, 1fr) 62px 46px 46px; } .dSkills .dRow > span:nth-child(5), .dSkills .dRow > span:nth-child(6) { display: none; } }
+.badge { display: inline-block; margin-left: 6px; padding: 1px 6px; border-radius: 3px; font-size: 10px; font-weight: 700; vertical-align: middle; background: rgba(63, 208, 201, 0.2); color: #9ff0ea; }

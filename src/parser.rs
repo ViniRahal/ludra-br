@@ -66,6 +66,27 @@ pub enum Event {
     Buff { entity: i64, abnormal: u32 },
     /// A boss-sized monster's hit on someone (`04 38`): who it is attacking.
     Hit { target: i64, actor: i64 },
+    /// A cast aimed at a spot on the ground (`09 38` with aim flags & 2): where
+    /// it lands. For the Bingo radar (the explosions).
+    Aim { caster: i64, skill: u32, x: f32, y: f32 },
+    /// Only while the Bingo radar watches (`WATCH`): an entity's position
+    /// (`23 36 <entity> <x> <y> <z>`), a small monster or object spawning
+    /// (`41 36`, the safe tile may be one), any effect landing (`2A 38`),
+    /// with the position the record carries (the caster's).
+    Pos { entity: i64, x: f32, y: f32, z: f32 },
+    Npc { entity: i64, code: u32, max: u64 },
+    Effect { entity: i64, abnormal: u32, caster: i64, x: f32, y: f32 },
+}
+
+/// The Bingo radar is watching: positions, small spawns and every effect go
+/// out too (many records a second; off the rest of the time).
+pub static WATCH: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+fn watching() -> bool {
+    WATCH.load(std::sync::atomic::Ordering::Relaxed)
+}
+/// A coordinate that reads as one (not NaN, not a huge number from a wrong guess).
+fn coord(v: f32) -> bool {
+    v.is_finite() && v.abs() < 1.0e6
 }
 
 /// Below this no monster is a boss (data.js `minBossHp`): its HP never leaves.
@@ -155,14 +176,19 @@ impl Processor {
             (0x09, 0x38) | (0x02, 0x38) => {
                 if let Some((caster, skill)) = skill_record(body) {
                     if ours(skill) {
-                        self.events.push(if packet[at] == 0x09 {
+                        if packet[at] == 0x09 {
                             // The aim and the cast time, when the rest of the record reads
                             // as one; the cast is kept without them when it does not.
-                            let (target, ms) = windup_record(body).map(|w| (w.target, w.ms)).unwrap_or((0, 0));
-                            Event::Cast { caster, skill, target: if target == caster { 0 } else { target }, ms }
+                            let w = windup_record(body);
+                            let spot = w.as_ref().and_then(|w| w.spot);
+                            let (target, ms) = w.map(|w| (w.target, w.ms)).unwrap_or((0, 0));
+                            self.events.push(Event::Cast { caster, skill, target: if target == caster { 0 } else { target }, ms });
+                            if let Some((x, y)) = spot {
+                                self.events.push(Event::Aim { caster, skill, x, y });
+                            }
                         } else {
-                            Event::Use { caster, skill }
-                        });
+                            self.events.push(Event::Use { caster, skill });
+                        }
                     }
                 }
             }
@@ -180,6 +206,15 @@ impl Processor {
                     if ours(abnormal) {
                         self.events.push(Event::Buff { entity, abnormal });
                     }
+                    if watching() {
+                        let (caster, x, y) = effect_tail(body).unwrap_or((0, 0.0, 0.0));
+                        self.events.push(Event::Effect { entity, abnormal, caster, x, y });
+                    }
+                }
+            }
+            (0x23, 0x36) if watching() => {
+                if let Some((entity, x, y, z)) = pos_record(body) {
+                    self.events.push(Event::Pos { entity, x, y, z });
                 }
             }
             _ => {}
@@ -198,6 +233,8 @@ impl Processor {
                     if (max >= MIN_BOSS_HP || known) && self.big.get(&(entity as i32)) != Some(&max) {
                         self.big.insert(entity as i32, max);
                         self.events.push(Event::Spawn { entity, max, code });
+                    } else if max < MIN_BOSS_HP && !known && code != 0 && watching() {
+                        self.events.push(Event::Npc { entity, code, max });
                     }
                 }
                 i += 2;
@@ -265,6 +302,8 @@ fn skill_record(body: &[u8]) -> Option<(i64, u32)> {
 struct Windup {
     target: i64,
     ms: u32,
+    /// The spot on the ground it is aimed at (x, y), when the aim says so.
+    spot: Option<(f32, f32)>,
 }
 
 /// `09 38` in full: `<caster varint> <1 byte> <skill u32 LE> <1 byte>
@@ -293,15 +332,21 @@ fn windup_record(body: &[u8]) -> Option<Windup> {
         return None;
     }
     at += 4;
+    let mut spot = None;
     if aim & 2 != 0 {
-        body.get(at..at + 12)?;
+        let p = body.get(at..at + 12)?;
+        let x = f32::from_le_bytes([p[0], p[1], p[2], p[3]]);
+        let y = f32::from_le_bytes([p[4], p[5], p[6], p[7]]);
+        if coord(x) && coord(y) {
+            spot = Some((x, y));
+        }
         at += 12;
     }
     let ms = read_varint(body, at);
     if ms.length <= 0 || !(50..=120_000).contains(&ms.value) {
         return None;
     }
-    Some(Windup { target: target.value as i64, ms: ms.value as u32 })
+    Some(Windup { target: target.value as i64, ms: ms.value as u32, spot })
 }
 
 /// `04 38`: `<target varint> <switch varint> <flag varint> <actor varint>
@@ -349,6 +394,52 @@ fn buff_record(body: &[u8]) -> Option<(i64, u32)> {
     let at = inst_at + inst.length as usize;
     let b = body.get(at..at + 4)?;
     Some((entity.value as i64, u32::from_le_bytes([b[0], b[1], b[2], b[3]])))
+}
+
+/// `23 36 <entity varint> <x f32> <y f32> <z f32>`: where an entity is
+/// (A2Tools reads the same opcode with entity 0 as your own teleport). Not
+/// checked against a capture yet: anything off the map gives None.
+fn pos_record(body: &[u8]) -> Option<(i64, f32, f32, f32)> {
+    let entity = read_varint(body, 0);
+    if entity.length <= 0 || !(1..=9_999_999).contains(&entity.value) {
+        return None;
+    }
+    let at = entity.length as usize;
+    let p = body.get(at..at + 12)?;
+    let f = |i: usize| f32::from_le_bytes([p[i], p[i + 1], p[i + 2], p[i + 3]]);
+    let (x, y, z) = (f(0), f(4), f(8));
+    (coord(x) && coord(y) && coord(z) && (x != 0.0 || y != 0.0)).then_some((entity.value as i64, x, y, z))
+}
+
+/// The rest of an effect's `2A 38` (A2Tools' `capture/abnormal.rs`, from
+/// Daevalog): `<entity> 01 <flags> <instance> <abnormal u32> <length i64>
+/// <end i64> <caster varint> <level u8> [flags & 2: <skill u32>] <u8> <x f32>
+/// <y f32> <z f32>`: the caster and where it stood.
+fn effect_tail(body: &[u8]) -> Option<(i64, f32, f32)> {
+    let entity = read_varint(body, 0);
+    if entity.length <= 0 {
+        return None;
+    }
+    let flags = *body.get(entity.length as usize + 1)?;
+    let inst_at = entity.length as usize + 2;
+    let inst = read_varint(body, inst_at);
+    if inst.length <= 0 {
+        return None;
+    }
+    let mut at = inst_at + inst.length as usize + 4 + 8 + 8;
+    let caster = read_varint(body, at);
+    if caster.length <= 0 {
+        return None;
+    }
+    at += caster.length as usize + 1;
+    if flags & 2 != 0 {
+        at += 4;
+    }
+    at += 1;
+    let p = body.get(at..at + 8)?;
+    let x = f32::from_le_bytes([p[0], p[1], p[2], p[3]]);
+    let y = f32::from_le_bytes([p[4], p[5], p[6], p[7]]);
+    (coord(x) && coord(y)).then_some((caster.value as i64, x, y))
 }
 
 /// `41 36 <entity varint> ...`: the model code sits before `00 (00|40) 02`,
@@ -491,8 +582,48 @@ mod tests {
             vec![
                 Event::Cast { caster: 5000, skill: 1_803_370, target: 4321, ms: 2500 },
                 Event::Cast { caster: 5000, skill: 1_803_010, target: 777, ms: 15_000 },
+                // Aimed at a spot (aim flags & 2): where it lands, for the Bingo radar.
+                Event::Aim { caster: 5000, skill: 1_803_010, x: 100.0, y: 200.0 },
                 Event::Cast { caster: 5000, skill: 1_803_290, target: 0, ms: 1800 },
                 Event::Cast { caster: 5000, skill: 1_803_160, target: 0, ms: 0 },
+            ]
+        );
+    }
+
+    /// The Bingo radar's records come only while it watches.
+    #[test]
+    fn positions_and_effects_only_while_the_radar_watches() {
+        let mut pos = varint(4321);
+        for v in [1520.5f32, -830.25, 12.0] {
+            pos.extend_from_slice(&v.to_le_bytes());
+        }
+        // An effect: entity, 01, flags 0, instance, abnormal, length, end,
+        // caster, level, one byte, x y z.
+        let mut eff = varint(4321);
+        eff.extend_from_slice(&[0x01, 0x00]);
+        eff.extend(varint(3));
+        eff.extend_from_slice(&55_555u32.to_le_bytes());
+        eff.extend_from_slice(&5000i64.to_le_bytes());
+        eff.extend_from_slice(&1_800_000_000_000i64.to_le_bytes());
+        eff.extend(varint(9999));
+        eff.extend_from_slice(&[1, 0]);
+        for v in [1500.0f32, -800.0, 12.0] {
+            eff.extend_from_slice(&v.to_le_bytes());
+        }
+        let mut s = packet([0x23, 0x36], &pos);
+        s.extend(packet([0x2A, 0x38], &eff));
+        let mut p = Processor::new();
+        p.consume_stream(&s);
+        assert!(p.events.is_empty(), "not watching: nothing");
+        WATCH.store(true, std::sync::atomic::Ordering::Relaxed);
+        let mut p = Processor::new();
+        p.consume_stream(&s);
+        WATCH.store(false, std::sync::atomic::Ordering::Relaxed);
+        assert_eq!(
+            p.events,
+            vec![
+                Event::Pos { entity: 4321, x: 1520.5, y: -830.25, z: 12.0 },
+                Event::Effect { entity: 4321, abnormal: 55_555, caster: 9999, x: 1500.0, y: -800.0 },
             ]
         );
     }
