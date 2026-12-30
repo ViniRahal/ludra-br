@@ -107,7 +107,7 @@
       s = { at, title: title || "BINGO", skill, booms: [], rounds: 0, lastBoomAt: 0, pos: new Map(), startPos: new Map(), safe: null, safeEntity: 0, ended: 0 };
       return s;
     }
-    const active = (now) => !!s && !s.ended && now - s.at <= (Number(cfg.secs) || 45) * 1000;
+    const active = (now) => !!s && !s.ended && now - s.at <= (Number(cfg.secs) || 28) * 1000;
 
     function onAim(e, at) {
       if (!s || s.ended) return false;

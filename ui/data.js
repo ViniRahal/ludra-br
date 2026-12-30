@@ -142,7 +142,7 @@ window.LUDRA_BR = {
   // from where the players stand.
   bingo: {
     skills: [1803010, 1803040],
-    secs: 45,
+    secs: 28,
     roundGapMs: 1500,
     boom: [],
     safe: { npc: [], effect: [] },
